@@ -27,6 +27,7 @@ def near(zones, price, n):
 class Service:
     def __init__(self, store: Store | None = None, feed: Feed | None = None):
         self.store = store or Store()
+        self.said = ""
         self.feed = feed or Feed(self.store.choices()["crypto_source"])
         self.memory, self.latest, self.jobs, self.problem = {}, {}, {}, ""
         self.task = None
@@ -179,12 +180,22 @@ class Service:
             try:
                 await self.round()
                 self.problem = ""
+                self._say()
             except asyncio.CancelledError:
                 raise
             except Exception as e:                          # one bad round must not stop the watcher
                 self.problem = f"{type(e).__name__}: {e}"
             self.store.choose("_beat", time.time())
             await asyncio.sleep(10)
+
+    def _say(self):
+        """One line in the server's log whenever the state of the data changes. It holds nothing private."""
+        good, bad = [r for r in self.latest.values() if not r.get("error")], [r for r in self.latest.values() if r.get("error")]
+        crypto = [r for r in good if r["market"] == "crypto"]
+        text = f"Charts ready: {len(good)}, {', '.join(sorted({r['label'] + ' from ' + r['source'] for r in good})) or 'none'}. Funding data: {'yes' if any(r['funding'] for r in crypto) else 'no'}. Problems: {', '.join(sorted({r['market'] + ' ' + r['code'] for r in bad})) or 'none'}."
+        if text != self.said:
+            self.said = text
+            print(text, flush=True)
 
     async def round(self):
         picks, now = self.choices(), self.feed.web.now()
@@ -208,7 +219,7 @@ class Service:
                     continue
                 d = a["decision"]
                 self.latest[k] = {"market": market, "symbol": symbol, "tf": tf, "price": a["price"], "label": a["label"], "source": a["source"], "time": d["time"], "decision": d["decision"], "side": d["side"], "setup": d["setup"],
-                                  "score": d["score"], "scores": d["scores"], "trends": a["trends"], "why": d["fails"][0] if d["fails"] else None, "plan": d["plan"], "checked": self.feed.web.now(),
+                                  "score": d["score"], "scores": d["scores"], "trends": a["trends"], "why": d["fails"][0] if d["fails"] else None, "plan": d["plan"], "checked": self.feed.web.now(), "funding": a["funding"] is not None,
                                   "was": self._was(a["candles"], now), "spark": [c[C] for c in a["candles"][-40:]]}
                 await self.log(a)
         await self.follow()
