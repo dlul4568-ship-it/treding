@@ -4,13 +4,13 @@ import time
 
 from . import hours
 from .config import TIMEFRAMES
-from .sources import Binance, Demo, Okx, SourceError, Web
+from .sources import Binance, Bybit, Demo, Okx, SourceError, Web
 
 
 class Feed:
     def __init__(self, crypto_source="binance", web=None):
         self.web = web or Web()
-        self.crypto = {"binance": Binance(self.web), "binance-spot": Binance(self.web, spot=True), "okx": Okx(self.web)}
+        self.crypto = {"binance": Binance(self.web), "binance-spot": Binance(self.web, spot=True), "bybit": Bybit(self.web), "okx": Okx(self.web)}
         self.others = {"demo": Demo()}
         self.crypto_source, self.gone_spot = crypto_source, ""
         self.cache, self.locks, self.extra = {}, {}, {}
@@ -28,8 +28,8 @@ class Feed:
     @property
     def note(self) -> str:
         """What the screen should say about the crypto source, if anything."""
-        relay = "Binance does not answer this server's address, which other websites share. Prices come through your phone or computer, so keep the page open."
-        host = "data-api.binance.vision" if self.crypto_source == "binance-spot" else "fapi.binance.com" if self.crypto_source == "binance" else ""
+        relay = f"{'Bybit' if self.crypto_source == 'bybit' else 'Binance'} does not answer this server's address, which other websites share. Prices come through your phone or computer, so keep the page open."
+        host = "data-api.binance.vision" if self.crypto_source == "binance-spot" else "fapi.binance.com" if self.crypto_source == "binance" else "api.bybit.com" if self.crypto_source == "bybit" else ""
         return " ".join(x for x in (self.gone_spot, relay if self.web.paused.get(host, 0) > time.time() else "") if x)
 
     def _give_way(self, e) -> bool:

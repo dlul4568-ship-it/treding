@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import hours, insight, login, strategy
+from . import brandt, hours, insight, login, strategy
 from .config import DEFAULTS, LIMITS, RETIRED, RETIRED_PARAMS, TIMEFRAMES, VERSION, key
 from .lean import looser, signs
 from .service import Service
@@ -50,7 +50,7 @@ async def safe_headers(request: Request, call_next):
     if login.ONLINE:
         response.headers["Strict-Transport-Security"] = "max-age=31536000"
         response.headers["X-Robots-Tag"] = "noindex"
-    response.headers["Content-Security-Policy"] = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://fapi.binance.com https://data-api.binance.vision; img-src 'self' data:; font-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    response.headers["Content-Security-Policy"] = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://fapi.binance.com https://data-api.binance.vision https://api.bybit.com; img-src 'self' data:; font-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "no-referrer"
     response.headers["Cache-Control"] = "no-store"
@@ -186,7 +186,7 @@ async def chart(request: Request, market: str, symbol: str, tf: str, demo: bool 
     check(market, symbol, tf)
     s = service(request)
     a = await s.analyse(market, symbol, tf, demo)
-    a["signals"] = [] if demo else [x for x in s.store.signals(500) if (x["market"], x["symbol"], x["tf"]) == (market, symbol, tf)][:20]
+    a["signals"] = [] if demo else [x for x in s.store.signals(500) if x.get("setup") != "brandt" and (x["market"], x["symbol"], x["tf"]) == (market, symbol, tf)][:20]
     return a
 
 
@@ -259,6 +259,45 @@ async def start_tester(request: Request, body: dict):
 @app.post("/api/tester/words")
 async def words(request: Request, body: dict):
     return await insight.plan_from_words(str(body.get("text", "")))
+
+
+def tradable(symbol, tf):
+    check("crypto", symbol, tf)
+    if tf not in brandt.TRADE:
+        raise ValueError(f"This strategy looks for setups on {', '.join(brandt.TRADE)}.")
+
+
+@app.get("/api/brandt")
+async def classic(request: Request, symbol: str, tf: str = "1h"):
+    tradable(symbol, tf)
+    return await service(request).classic_view(symbol, tf)
+
+
+@app.get("/api/brandt/frames")
+async def classic_frames(request: Request, symbol: str):
+    check("crypto", symbol)
+    return await service(request).classic_frames(symbol)
+
+
+@app.get("/api/brandt/board")
+async def classic_board(request: Request, tf: str = "1h"):
+    tradable("BTCUSDT", tf)
+    return await service(request).classic_board(tf)
+
+
+@app.get("/api/brandt/about")
+async def classic_about():
+    return {"filters": brandt.FILTERS, "alerts": brandt.ALERTS, "leverage": brandt.LEVERAGE, "days": brandt.DAYS, "parts": brandt.PARTS, "patterns": list(brandt.NAMES.values()), "past": {tf: brandt.past(tf) for tf in brandt.PAST["tf"]}}
+
+
+@app.post("/api/brandt/test")
+async def classic_test(request: Request, body: dict):
+    symbols = list(dict.fromkeys(str(x).upper() for x in body.get("symbols", [])))[:6]
+    if not symbols:
+        raise ValueError("Choose at least one coin.")
+    for x in symbols:
+        check("crypto", x)
+    return {"id": service(request).start_classic_test(symbols, str(body.get("tf")))}
 
 
 @app.get("/api/record")
@@ -353,6 +392,8 @@ async def settings(request: Request, body: dict):
             if any(not 0 <= v <= 5 for v in value.values()):
                 raise ValueError("Costs must be between 0 and 5 percent.")
             new[name] = {**now[name], **value}
+        elif name == "brandt":
+            new[name] = brandt.tidy({**now["brandt"], **value})
         elif name in ("telegram", "ai"):
             new[name] = bool(value)
         else:

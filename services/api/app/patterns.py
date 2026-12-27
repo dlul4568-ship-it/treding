@@ -8,6 +8,7 @@ from .engine import C, H, L
 NAMES = {  # key: (name, usual direction, lesson)
     "double-top": ("Double top", -1, "double"), "double-bottom": ("Double bottom", 1, "double"),
     "head-shoulders": ("Head and shoulders", -1, "shoulders"), "inverse-shoulders": ("Inverse head and shoulders", 1, "shoulders"),
+    "bull-pennant": ("Bullish pennant", 1, "flag"), "bear-pennant": ("Bearish pennant", -1, "flag"),
     "bull-flag": ("Bull flag", 1, "flag"), "bear-flag": ("Bear flag", -1, "flag"),
     "ascending": ("Ascending triangle", 1, "triangle"), "descending": ("Descending triangle", -1, "triangle"), "symmetrical": ("Symmetrical triangle", 0, "triangle"),
     "rising-wedge": ("Rising wedge", -1, "wedge"), "falling-wedge": ("Falling wedge", 1, "wedge"),
@@ -49,7 +50,7 @@ def _reversal(d, ps, n, close, a, p):
         now = line(n)
         if close > top + off or close < now - height:       # the idea failed, or the move is already done
             return None
-        return {"key": key, "state": "confirmed" if close < now - off else "forming", "from": first, "confirm": now * d, "cancel": top * d,
+        return {"key": key, "state": "confirmed" if close < now - off else "forming", "from": first, "confirm": now * d, "cancel": top * d, "height": height, "pole": None,
                 "lines": [(first, n, line(first) * d, now * d), *([(x["i"], y["i"], x["price"] * d, y["price"] * d) for x, y in zip(tops, tops[1:])])]}
     if len(ps) >= 5:
         s1, l1, head, l2, s2 = ps[-5:]
@@ -83,15 +84,18 @@ def _lines(ps, cs, n, a, p):
     u, v = (u > flat) - (u < -flat), (v > flat) - (v < -flat)
     shape = "wedge" if narrow <= 0.75 * wide else "channel" if narrow <= wide / 0.75 else ""        # closer together, side by side, or apart
     key = {(0, 0): "range", (0, 1): "ascending", (-1, 0): "descending", (-1, 1): "symmetrical", (1, 1): shape and f"rising-{shape}", (-1, -1): shape and f"falling-{shape}"}.get((u, v)) or "broadening"
+    mast = None
     if len(ps) >= 5:
         base, tip = ps[-5], last[0]
         pole, d = abs(tip["price"] - base["price"]), 1 if tip["kind"] == "H" else -1
-        if pole >= p["pattern.pole_atr"] * a and tip["i"] - base["i"] <= 30 and max(wide, narrow) <= 0.5 * pole and (u, v) in ((0, 0), (-d, -d), (-d, 0), (0, -d)) and all((tip["price"] - x["price"]) * d <= 0.5 * pole for x in last):
-            key = "bull-flag" if d == 1 else "bear-flag"
+        if pole >= p["pattern.pole_atr"] * a and tip["i"] - base["i"] <= 30 and max(wide, narrow) <= 0.5 * pole and all((tip["price"] - x["price"]) * d <= 0.5 * pole for x in last):
+            kind = "pennant" if (u, v) == (-1, 1) else "flag" if (u, v) in ((0, 0), (-d, -d), (-d, 0), (0, -d)) else ""        # a small triangle, or a small channel
+            if kind:
+                key, mast = f"{'bull' if d == 1 else 'bear'}-{kind}", pole
     if close > up(n) + max(wide, narrow) or close < dn(n) - max(wide, narrow):
         return None                                         # price has already moved the full height away
     state = "broke up" if close > up(n) + off else "broke down" if close < dn(n) - off else "forming"
-    return {"key": key, "state": state, "from": first, "above": up(n), "below": dn(n), "lines": [(first, n, up(first), up(n)), (first, n, dn(first), dn(n))]}
+    return {"key": key, "state": state, "from": first, "above": up(n), "below": dn(n), "height": max(wide, narrow), "pole": mast, "lines": [(first, n, up(first), up(n)), (first, n, dn(first), dn(n))]}
 
 
 def find(cs, atr, p):
@@ -104,7 +108,7 @@ def shape(ps, cs, n, a, p):
     if len(ps) < 4:
         return None
     lines = _lines(ps, cs, n, a, p)
-    flag = lines if lines and "flag" in lines["key"] else None
+    flag = lines if lines and lines["pole"] else None
     for got in (flag, _reversal(1, ps, n, cs[n][C], a, p), _reversal(-1, ps, n, cs[n][C], a, p), lines):
         if got and n - got["from"] <= p["pattern.max_age"]:
             name, side, lesson = NAMES[got["key"]]

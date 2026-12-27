@@ -98,6 +98,9 @@ details { border-top: 1px solid var(--line); padding: 12px 0; } summary { cursor
 .big, .hero { border-radius: 8px; } .big.rise, .hero.rise { animation: up-tick .7s ease-out; } .big.fall, .hero.fall { animation: down-tick .7s ease-out; }
 @keyframes up-tick { from { background: color-mix(in srgb, var(--up) 32%, transparent); } } @keyframes down-tick { from { background: color-mix(in srgb, var(--down) 32%, transparent); } }
 
+/* Brandt-inspired strategy */
+.chart-card { padding: 0 0 14px; overflow: hidden; } .chart-card > div:last-child { padding: 0 20px; } .brandt-plot { height: 460px; } .legend-row { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 13px; color: var(--soft); padding: 8px 0 12px; } .page.brandt table { margin-bottom: 14px; } .page.brandt .fields { align-items: start; } .page.brandt .past li { margin: 6px 0; } .page.brandt .past b.up { color: var(--up); } .page.brandt .past b.down { color: var(--down); }
+
 /* my strategy */
 .tests { margin-bottom: 16px; } .pills a { border: 1px solid var(--line); border-radius: 99px; padding: 6px 16px; text-decoration: none; background: var(--page); color: var(--soft); } .pills a[aria-current] { background: var(--ink); color: var(--page); border-color: var(--ink); font-weight: 620; }
 .ideas { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; margin-bottom: 12px; } .option.own { display: flex; align-items: center; padding: 0 6px 0 0; border: 1px solid var(--line); border-radius: 14px; } .option.own > button:first-child { flex: 1; text-align: left; background: none; border: 0; } .option.own > button:last-child { background: none; border: 0; padding: 6px 9px; color: var(--soft); }
@@ -156,6 +159,7 @@ figure { margin: 0; } figure svg { display: block; width: 100%; height: auto; bo
   .row { grid-template: "name pnl more" "value pnl more" / minmax(0,1fr) fit-content(62%) 14px; gap: 2px 10px; font-size: 15px; } .row > :nth-child(1) { grid-area: name; } .row > :nth-child(3) { grid-area: pnl; } .row::after { grid-area: more; } .row > :nth-child(2) { grid-area: value; text-align: left; font-size: 14px; } .row > :nth-child(2) small { display: inline; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } .card:hover { transform: none; } }
+@media (max-width: 700px) { .brandt-plot { height: 380px; } .page.brandt th, .page.brandt td { padding-right: 9px; font-size: 14px; } .page.brandt .board-table :is(th, td):is(:nth-child(4), :nth-child(6)) { display: none; } nav a { font-size: 11px !important; } }
 @media (max-width: 900px) { .parts2, .groups { columns: 1; } .part.rules { margin-top: 0; } }
 @media (max-width: 700px) { .tools .style, .ticker > .muted { display: none; } .tools { gap: 6px; } .tools button { padding: 7px 10px; } .me { padding: 18px 16px; gap: 14px; } .me > svg { width: 52px; height: 52px; } .part { padding: 18px 16px; } .says { font-size: 14px; padding: 5px 9px; } .pair { gap: 10px; } .way p { font-size: 14px; } }
 /* A phone held sideways: the chart gets the height. */

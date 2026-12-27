@@ -37,7 +37,7 @@ class MarketAdapter(Protocol):
 class Device:
     """Your phone or computer as a helper. Binance pauses addresses that ask too much, and on free hosting many websites share one address.
     A signed-in page then reads the same public prices itself and hands them over. Only these hosts, only reading."""
-    HOSTS = ("fapi.binance.com", "data-api.binance.vision")
+    HOSTS = ("fapi.binance.com", "data-api.binance.vision", "api.bybit.com")
 
     def __init__(self):
         self.jobs, self.open, self.seen, self.count, self.bell = deque(), {}, 0.0, 0, asyncio.Event()
@@ -190,6 +190,52 @@ class Binance:
             return None
         rows = await self.web.json("https://fapi.binance.com/futures/data/openInterestHist", {"symbol": symbol, "period": "1h", "limit": 25}, who=self.name)
         return {"now": float(rows[-1]["sumOpenInterest"]), "before": float(rows[0]["sumOpenInterest"]), "hours": len(rows) - 1} if len(rows) > 1 else None
+
+
+class Bybit:
+    """USDT perpetuals. Built from Bybit's documentation."""
+    name, delay, pace = "Bybit futures", 0, 1.0
+    base = "https://api.bybit.com/v5/market/"
+    STEP = {"1m": "1", "5m": "5", "15m": "15", "30m": "30", "1h": "60", "4h": "240", "1D": "D", "1W": "W"}
+
+    def __init__(self, web: Web):
+        self.web = web
+
+    def has_volume(self, symbol):
+        return True
+
+    async def _get(self, path, params):
+        d = await self.web.json(self.base + path, {"category": "linear", **params}, who=self.name)
+        if not isinstance(d, dict) or d.get("retCode") != 0:
+            raise SourceError("unknown_symbol" if isinstance(d, dict) and d.get("retCode") == 10001 else "source_error", f"{self.name} said: {str(d.get('retMsg') if isinstance(d, dict) else d)[:80]}")
+        return d["result"]
+
+    async def candles(self, symbol, tf, start):
+        out, cur, step = [], int(start * 1000), TIMEFRAMES[tf]
+        while True:
+            end = min(int(self.web.now() * 1000), cur + 999 * step * 1000)
+            rows = (await self._get("kline", {"symbol": symbol, "interval": self.STEP[tf], "start": cur, "end": end, "limit": 1000}))["list"]        # newest first
+            out += [(int(r[0]) / 1000, float(r[1]), float(r[2]), float(r[3]), float(r[4]), float(r[5]), int(r[0]) / 1000 + step) for r in rows]
+            if end >= int(self.web.now() * 1000) - 1000:
+                return tidy(out)
+            cur = end + 1
+
+    async def prices(self, symbols):
+        rows = (await self._get("tickers", {}))["list"]
+        return {r["symbol"]: float(r["lastPrice"]) for r in rows if r["symbol"] in symbols}
+
+    async def funding(self, symbol, start):
+        out, end = [], int(self.web.now() * 1000)
+        while True:                                         # 200 at a time, newest first
+            rows = (await self._get("funding/history", {"symbol": symbol, "startTime": int(start * 1000), "endTime": end, "limit": 200}))["list"]
+            out += [(int(r["fundingRateTimestamp"]) / 1000, float(r["fundingRate"])) for r in rows]
+            if len(rows) < 200:
+                return sorted(set(out))
+            end = int(rows[-1]["fundingRateTimestamp"]) - 1
+
+    async def open_interest(self, symbol):
+        rows = (await self._get("open-interest", {"symbol": symbol, "intervalTime": "1h", "limit": 25}))["list"]
+        return {"now": float(rows[0]["openInterest"]), "before": float(rows[-1]["openInterest"]), "hours": len(rows) - 1} if len(rows) > 1 else None
 
 
 class Okx:

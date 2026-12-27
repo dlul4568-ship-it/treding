@@ -1,0 +1,497 @@
+{
+ "symbols": [
+  "BTC",
+  "ETH",
+  "SOL",
+  "BNB",
+  "XRP",
+  "DOGE"
+ ],
+ "source": "Binance spot",
+ "cost": 0.07,
+ "made": "2026-12-27",
+ "tf": {
+  "5m": {
+   "from": 1793295000.0,
+   "to": 1798388700.0,
+   "found": 1271,
+   "chance": -0.016073076945682573,
+   "edge": false,
+   "patterns": [
+    {
+     "name": "Ascending triangle",
+     "trades": 6,
+     "win_rate": 33.33333333333333,
+     "average_r": 0.33803415954833316
+    },
+    {
+     "name": "Descending triangle",
+     "trades": 4,
+     "win_rate": 0.0,
+     "average_r": -1.1611983987116907
+    },
+    {
+     "name": "Double top",
+     "trades": 1,
+     "win_rate": 100.0,
+     "average_r": 1.3214471865984279
+    },
+    {
+     "name": "Head and shoulders",
+     "trades": 3,
+     "win_rate": 66.66666666666666,
+     "average_r": 0.27728146073886545
+    },
+    {
+     "name": "Rectangle",
+     "trades": 2,
+     "win_rate": 0.0,
+     "average_r": -1.1798165569049135
+    },
+    {
+     "name": "Symmetrical triangle",
+     "trades": 52,
+     "win_rate": 34.61538461538461,
+     "average_r": -0.3334885426666049
+    }
+   ],
+   "all": {
+    "trades": 68,
+    "win_rate": 33.82352941176471,
+    "average_r": -0.29653432942963265,
+    "r_low": -0.5851760911936341,
+    "profit_factor": 0.5752912393947907,
+    "drawdown": 11.194983278345783,
+    "sqn": -2.013556882101531
+   },
+   "long": {
+    "trades": 27,
+    "win_rate": 33.33333333333333,
+    "average_r": -0.4907451653867409,
+    "r_low": -0.8590916506428448,
+    "profit_factor": 0.30572466876292054,
+    "drawdown": 7.6113516092704785,
+    "sqn": -2.611244814991012
+   },
+   "short": {
+    "trades": 41,
+    "win_rate": 34.146341463414636,
+    "average_r": -0.16863938867739062,
+    "r_low": -0.5802423091628933,
+    "profit_factor": 0.7564834921339689,
+    "drawdown": 6.024811890781301,
+    "sqn": -0.8030242540375244
+   },
+   "test": {
+    "trades": 13,
+    "win_rate": 61.53846153846154,
+    "average_r": 0.08133561428545141,
+    "r_low": -0.5941080513120862,
+    "profit_factor": 1.1826992720070295,
+    "drawdown": 2.29858511789115,
+    "sqn": 0.23601505614668597
+   },
+   "good": 0
+  },
+  "15m": {
+   "from": 1783107000.0,
+   "to": 1798388100.0,
+   "found": 1246,
+   "chance": -0.07383448837550358,
+   "edge": false,
+   "patterns": [
+    {
+     "name": "Ascending triangle",
+     "trades": 14,
+     "win_rate": 50.0,
+     "average_r": 0.2127094356936168
+    },
+    {
+     "name": "Bear flag",
+     "trades": 10,
+     "win_rate": 30.0,
+     "average_r": -0.37215760680969445
+    },
+    {
+     "name": "Bearish pennant",
+     "trades": 1,
+     "win_rate": 0.0,
+     "average_r": -1.077273162513702
+    },
+    {
+     "name": "Bull flag",
+     "trades": 4,
+     "win_rate": 50.0,
+     "average_r": 0.21350629701470702
+    },
+    {
+     "name": "Bullish pennant",
+     "trades": 1,
+     "win_rate": 100.0,
+     "average_r": 0.4321996922175651
+    },
+    {
+     "name": "Descending triangle",
+     "trades": 16,
+     "win_rate": 50.0,
+     "average_r": 0.24316058030285112
+    },
+    {
+     "name": "Double bottom",
+     "trades": 2,
+     "win_rate": 0.0,
+     "average_r": -1.1275176044610329
+    },
+    {
+     "name": "Double top",
+     "trades": 2,
+     "win_rate": 0.0,
+     "average_r": -1.0794880684580481
+    },
+    {
+     "name": "Head and shoulders",
+     "trades": 5,
+     "win_rate": 60.0,
+     "average_r": 0.3614097212395201
+    },
+    {
+     "name": "Inverse head and shoulders",
+     "trades": 4,
+     "win_rate": 25.0,
+     "average_r": -0.18981675944641485
+    },
+    {
+     "name": "Rectangle",
+     "trades": 1,
+     "win_rate": 100.0,
+     "average_r": 1.757734956252782
+    },
+    {
+     "name": "Symmetrical triangle",
+     "trades": 68,
+     "win_rate": 19.11764705882353,
+     "average_r": -0.3724308382687143
+    }
+   ],
+   "all": {
+    "trades": 128,
+    "win_rate": 30.46875,
+    "average_r": -0.1842024592908126,
+    "r_low": -0.45488856152422363,
+    "profit_factor": 0.7584903610597084,
+    "drawdown": 15.453273721268523,
+    "sqn": -1.17888806757809
+   },
+   "long": {
+    "trades": 51,
+    "win_rate": 25.49019607843137,
+    "average_r": -0.2638364924192216,
+    "r_low": -0.7439746006776433,
+    "profit_factor": 0.6850395934908163,
+    "drawdown": 7.101944293412565,
+    "sqn": -1.0770026666384256
+   },
+   "short": {
+    "trades": 77,
+    "win_rate": 33.76623376623377,
+    "average_r": -0.13145783994602223,
+    "r_low": -0.4519712975400611,
+    "profit_factor": 0.815642150559264,
+    "drawdown": 11.29402273196909,
+    "sqn": -0.8038746132961948
+   },
+   "test": {
+    "trades": 28,
+    "win_rate": 35.714285714285715,
+    "average_r": -0.007665537845167191,
+    "r_low": -0.5867961156965772,
+    "profit_factor": 0.989207727967244,
+    "drawdown": 3.551298197347008,
+    "sqn": -0.025942643461163054
+   },
+   "good": 2
+  },
+  "1h": {
+   "from": 1704862800.0,
+   "to": 1798387200.0,
+   "found": 1690,
+   "chance": -0.031070425247807915,
+   "edge": false,
+   "patterns": [
+    {
+     "name": "Ascending triangle",
+     "trades": 24,
+     "win_rate": 41.66666666666667,
+     "average_r": 0.052177686984558914
+    },
+    {
+     "name": "Bear flag",
+     "trades": 2,
+     "win_rate": 50.0,
+     "average_r": 0.5868438954116393
+    },
+    {
+     "name": "Bull flag",
+     "trades": 3,
+     "win_rate": 66.66666666666666,
+     "average_r": 1.2143009135554204
+    },
+    {
+     "name": "Bullish pennant",
+     "trades": 1,
+     "win_rate": 0.0,
+     "average_r": -1.1533850887401431
+    },
+    {
+     "name": "Descending triangle",
+     "trades": 22,
+     "win_rate": 31.818181818181817,
+     "average_r": -0.37782008829451486
+    },
+    {
+     "name": "Double bottom",
+     "trades": 6,
+     "win_rate": 33.33333333333333,
+     "average_r": -0.40718399726748694
+    },
+    {
+     "name": "Double top",
+     "trades": 1,
+     "win_rate": 100.0,
+     "average_r": 0.862604969796055
+    },
+    {
+     "name": "Head and shoulders",
+     "trades": 2,
+     "win_rate": 0.0,
+     "average_r": -0.5356630269361629
+    },
+    {
+     "name": "Inverse head and shoulders",
+     "trades": 6,
+     "win_rate": 33.33333333333333,
+     "average_r": -0.2584137019996137
+    },
+    {
+     "name": "Rectangle",
+     "trades": 1,
+     "win_rate": 0.0,
+     "average_r": -1.0601325631515546
+    },
+    {
+     "name": "Symmetrical triangle",
+     "trades": 153,
+     "win_rate": 29.411764705882355,
+     "average_r": -0.09999645117564843
+    }
+   ],
+   "all": {
+    "trades": 221,
+    "win_rate": 31.674208144796378,
+    "average_r": -0.10840936146970657,
+    "r_low": -0.3100622302473243,
+    "profit_factor": 0.8436431453393818,
+    "drawdown": 16.862349851726933,
+    "sqn": -0.7087847026494274
+   },
+   "long": {
+    "trades": 112,
+    "win_rate": 28.57142857142857,
+    "average_r": -0.18983288826658537,
+    "r_low": -0.46978312027249014,
+    "profit_factor": 0.7366420641962506,
+    "drawdown": 11.054793420983767,
+    "sqn": -1.255826674298734
+   },
+   "short": {
+    "trades": 109,
+    "win_rate": 34.862385321100916,
+    "average_r": -0.02474482017383112,
+    "r_low": -0.3157604933100405,
+    "profit_factor": 0.962796366787645,
+    "drawdown": 8.775119227678442,
+    "sqn": -0.15962568164133345
+   },
+   "test": {
+    "trades": 39,
+    "win_rate": 46.15384615384615,
+    "average_r": 0.27546181304118783,
+    "r_low": -0.25133169804993566,
+    "profit_factor": 1.492437728099029,
+    "drawdown": 2.885998037254156,
+    "sqn": 1.0248706966009762
+   },
+   "good": 2
+  },
+  "4h": {
+   "from": 1613505600.0,
+   "to": 1798387200.0,
+   "found": 949,
+   "chance": 0.021629725061425346,
+   "edge": false,
+   "patterns": [
+    {
+     "name": "Ascending triangle",
+     "trades": 11,
+     "win_rate": 63.63636363636363,
+     "average_r": 0.6921067946622493
+    },
+    {
+     "name": "Bear flag",
+     "trades": 3,
+     "win_rate": 0.0,
+     "average_r": -1.0319545256280218
+    },
+    {
+     "name": "Bearish pennant",
+     "trades": 1,
+     "win_rate": 0.0,
+     "average_r": -1.0207368795731315
+    },
+    {
+     "name": "Bull flag",
+     "trades": 2,
+     "win_rate": 50.0,
+     "average_r": 1.1227241903588276
+    },
+    {
+     "name": "Descending triangle",
+     "trades": 10,
+     "win_rate": 50.0,
+     "average_r": -0.11777151508672754
+    },
+    {
+     "name": "Double bottom",
+     "trades": 3,
+     "win_rate": 33.33333333333333,
+     "average_r": -0.4441394387769509
+    },
+    {
+     "name": "Head and shoulders",
+     "trades": 5,
+     "win_rate": 20.0,
+     "average_r": -0.3554329116809065
+    },
+    {
+     "name": "Inverse head and shoulders",
+     "trades": 4,
+     "win_rate": 25.0,
+     "average_r": -0.7123650348071583
+    },
+    {
+     "name": "Symmetrical triangle",
+     "trades": 87,
+     "win_rate": 39.08045977011494,
+     "average_r": 0.18127401961560743
+    }
+   ],
+   "all": {
+    "trades": 126,
+    "win_rate": 39.682539682539684,
+    "average_r": 0.1140960651370774,
+    "r_low": -0.16768494408762483,
+    "profit_factor": 1.1935800899617266,
+    "drawdown": 4.731101837091234,
+    "sqn": 0.7070038279924551
+   },
+   "long": {
+    "trades": 63,
+    "win_rate": 39.682539682539684,
+    "average_r": 0.17150078051333933,
+    "r_low": -0.2665124933514921,
+    "profit_factor": 1.2883023609990627,
+    "drawdown": 5.379985300880796,
+    "sqn": 0.7674090562615765
+   },
+   "short": {
+    "trades": 63,
+    "win_rate": 39.682539682539684,
+    "average_r": 0.056691349760815454,
+    "r_low": -0.30093901943017065,
+    "profit_factor": 1.0970849859202796,
+    "drawdown": 7.030216418106495,
+    "sqn": 0.3106923050677045
+   },
+   "test": {
+    "trades": 25,
+    "win_rate": 36.0,
+    "average_r": 0.12913214879752438,
+    "r_low": -0.5166793348011456,
+    "profit_factor": 1.2216966011111767,
+    "drawdown": 2.5354642033088237,
+    "sqn": 0.3919013014124363
+   },
+   "good": 4
+  },
+  "1D": {
+   "from": 1528848000.0,
+   "to": 1798329600.0,
+   "found": 183,
+   "chance": 0.3384276962618578,
+   "edge": false,
+   "patterns": [
+    {
+     "name": "Ascending triangle",
+     "trades": 2,
+     "win_rate": 50.0,
+     "average_r": 0.2645804835039701
+    },
+    {
+     "name": "Bear flag",
+     "trades": 1,
+     "win_rate": 100.0,
+     "average_r": 1.5939338290497291
+    },
+    {
+     "name": "Rectangle",
+     "trades": 1,
+     "win_rate": 100.0,
+     "average_r": 0.04218848539877434
+    },
+    {
+     "name": "Symmetrical triangle",
+     "trades": 15,
+     "win_rate": 46.666666666666664,
+     "average_r": 0.8888884700975442
+    }
+   ],
+   "all": {
+    "trades": 19,
+    "win_rate": 52.63157894736842,
+    "average_r": 0.8157163333115582,
+    "r_low": -0.23537999779771468,
+    "profit_factor": 2.7076150466208095,
+    "drawdown": 2.985430671047251,
+    "sqn": 1.5210543387630895
+   },
+   "long": {
+    "trades": 13,
+    "win_rate": 53.84615384615385,
+    "average_r": 1.243616156369632,
+    "r_low": -0.20111949408419072,
+    "profit_factor": 3.6744723118620097,
+    "drawdown": 2.4935182848154547,
+    "sqn": 1.6871203228846443
+   },
+   "short": {
+    "trades": 6,
+    "win_rate": 50.0,
+    "average_r": -0.1113999499809352,
+    "r_low": -0.9922119971469746,
+    "profit_factor": 0.7794961993975561,
+    "drawdown": 1.1292446152017188,
+    "sqn": -0.24788476786244246
+   },
+   "test": {
+    "trades": 5,
+    "win_rate": 20.0,
+    "average_r": -0.48788476819984916,
+    "r_low": -1.5079579846530091,
+    "profit_factor": 0.3951878210271332,
+    "drawdown": 2.00147881722188,
+    "sqn": -0.9374195487675424
+   },
+   "good": 4
+  }
+ }
+}

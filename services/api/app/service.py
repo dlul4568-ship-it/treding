@@ -7,7 +7,7 @@ from collections import OrderedDict
 
 import httpx
 
-from . import backtest, hours, patterns, strategy
+from . import backtest, brandt, hours, patterns, strategy
 from .config import DEFAULTS, HIGHER, RULES, TIMEFRAMES, key
 from .engine import C, H, L, SETUP_NAMES, T, X, Engine, Trade, trend_at, trend_line
 from .feed import Feed
@@ -29,6 +29,7 @@ class Service:
         self.store = store or Store()
         self.said = ""
         self.studies, self.tests, self.count = OrderedDict(), OrderedDict(), 0
+        self.classic, self.told = {}, set()                 # the Brandt-inspired strategy: what was worked out, and which alerts went out
         self.feed = feed or Feed(self.store.choices()["crypto_source"])
         self.memory, self.latest, self.jobs, self.problem = {}, {}, {}, ""
         self.task = None
@@ -152,7 +153,7 @@ class Service:
         return f"{source}|{market}|{symbol}|{tf}|{int(d['time'])}|{d['side']}"
 
     def open_signals(self, market=None, symbol=None, tf=None):
-        return [s for s in self.store.signals(500) if not s["done"] and (market is None or (s["market"], s["symbol"], s["tf"]) == (market, symbol, tf))]
+        return [s for s in self.store.signals(500) if not s["done"] and s.get("setup") != "brandt" and (market is None or (s["market"], s["symbol"], s["tf"]) == (market, symbol, tf))]
 
     def similar(self, d, market, symbol, tf, source):
         """Past out-of-sample trades with the same setup, direction, market, timeframe and score band."""
@@ -215,7 +216,10 @@ class Service:
                                   "score": d["score"], "scores": d["scores"], "lean": {k: d["lean"][k] for k in ("side", "kind")}, "trends": a["trends"], "why": d["fails"][0] if d["fails"] else None, "plan": d["plan"], "checked": self.feed.web.now(), "funding": a["funding"] is not None,
                                   "was": self._was(a["candles"], now), "spark": [c[C] for c in a["candles"][-40:]]}
                 await self.log(a)
+                if tf in brandt.TRADE:
+                    await self.log_classic(symbol, tf)
         await self.follow()
+        await self.follow_classic()
         await self.price_alerts()
 
     @staticmethod
@@ -382,6 +386,264 @@ class Service:
             job["text"] = "Replaying your rules…"
             r = await asyncio.to_thread(strategy.report, plan, ready, params, self.choices()["cost"]["crypto"], tf, tries)
             job |= {"state": "done", "text": "", "result": {**r, "source": self.feed.adapter("crypto").name}}
+        except SourceError as e:
+            job |= {"state": "failed", "text": e.message}
+        except Exception as e:
+            print(f"Strategy test failed: {type(e).__name__}: {e}", flush=True)
+            job |= {"state": "failed", "text": f"The test stopped because of a problem in the app ({type(e).__name__})."}
+
+    # ---------- the Brandt-inspired strategy ----------
+
+    def classic_settings(self):
+        return brandt.tidy(self.choices()["brandt"])
+
+    async def classic_found(self, symbol, tf):
+        """Patterns, breaks and plans of one chart, worked out once for each closed candle."""
+        closed, forming, _ = await self.feed.series("crypto", symbol, tf)
+        higher = [(await self.feed.series("crypto", symbol, h, max_age=30))[0] for h in HIGHER[tf] if h]
+        name, cost = self.feed.adapter("crypto").name, self.choices()["cost"]["crypto"]
+        memo, k = (closed[0][T], closed[-1][T], self.rules_id(), cost), (name, symbol, tf)
+        kept = self.classic.get(k)
+        if not kept or kept["memo"] != memo:
+            found = await asyncio.to_thread(brandt.walk, closed, higher, self.params(), cost)
+            if self.feed.adapter("crypto").name != name:    # the source changed on the way: never mix two
+                return await self.classic_found(symbol, tf)
+            kept = self.classic[k] = {"memo": memo, "found": found, "closed": closed}
+            while len(self.classic) > 60:
+                self.classic.pop(next(iter(self.classic)))
+        return kept["found"], kept["closed"], forming
+
+    def journal(self):
+        """Every setup this strategy gave live, with its result. Equity assumes the chosen risk on each trade."""
+        rows = [s for s in self.store.signals(500) if s.get("setup") == "brandt"]
+        done = sorted((s for s in rows if s["r"] is not None), key=lambda s: s["events"][-1]["at"])
+        equity = peak = start = self.classic_settings()["account"]
+        drop, streak, today, now = 0.0, 0, 0.0, time.time()
+        for s in done:
+            part = s["r"] * s.get("risk", 0.5) / 100
+            equity *= 1 + part
+            peak, drop = max(peak, equity), max(drop, 1 - equity / max(peak, equity))
+            streak = streak + 1 if s["r"] <= 0 else 0
+            if time.localtime(s["events"][-1]["at"])[:3] == time.localtime(now)[:3]:
+                today += part * 100
+        recent = bool(done) and now - done[-1]["events"][-1]["at"] < 86400
+        return {"rows": rows, "equity": equity, "start": start, "drawdown": 100 * drop, "fall_now": 100 * (1 - equity / peak), "streak": streak if recent else 0, "today": today, **brandt.summary(done and [{"r": s["r"], "exit": s["events"][-1]["at"]} for s in done], 0.5)}
+
+    def classic_guards(self, settings, book):
+        out = []
+        if book["today"] <= -settings["daily"]:
+            out.append(("Daily loss limit", f"Today's trades lost {-book['today']:.1f}% of the account. The limit is {settings['daily']:g}%. No new trade today."))
+        if book["streak"] >= settings["losses"]:
+            out.append(("Losing streak", f"{book['streak']} losses in a row. The strategy pauses for a day after {settings['losses']}."))
+        return out
+
+    def classic_answer(self, found, closed, forming, settings, guards):
+        """LONG, SHORT or NO TRADE on the last closed candle, and what to wait for."""
+        n, e, now = len(closed) - 1, found["engine"], (forming or closed[-1])[C]
+        out = {"decision": "NO TRADE", "state": "none", "setup": None, "why": [], "watch": None}
+        got = found["now"]
+        if got and got["state"] == "forming":
+            up, down, off = got.get("above"), got.get("below"), self.params()["pattern.break_atr"] * e.atr[n]
+            if got.get("confirm") is not None:
+                up, down = (got["confirm"], got["cancel"]) if got["side"] == 1 else (got["cancel"], got["confirm"])
+            only = brandt.PATTERNS[got["key"]]
+            move = got["pole"] or got["height"]
+            out["watch"] = {"name": brandt.NAMES[got["key"]], "up": up + off, "down": down - off, "side": only, "target_up": up + move, "target_down": down - move, "from": closed[got["from"]][T]}
+        last = next((s for s in reversed(found["breaks"]) if n - s["i"] <= brandt.LIMIT), None)
+        if not last:
+            return out
+        fate, d, p = brandt.after(last, closed, e.atr[n]), last["side"], last["plan"]
+        bad, age = brandt.verdict(last, settings) + guards, n - last["i"]
+        gone = (now - p["stop"]) * d <= 0 or any((c[brandt.L if d == 1 else brandt.H] - p["stop"]) * d <= 0 for c in closed[last["i"] + 1:])
+        won = any((c[brandt.H if d == 1 else brandt.L] - p["t1"]) * d >= 0 for c in closed[last["i"] + 1:]) or (now - p["t1"]) * d >= 0
+        far = (now - brandt.at(last["line"], n)) * d / e.atr[n]
+        out["setup"], out["fate"] = last, fate["state"]
+        if bad:
+            out["state"], out["why"] = "rejected", bad
+        elif fate["at"] is not None or gone:
+            out["state"], out["why"] = "failed", [("The breakout failed", "Price closed back inside the pattern." if fate["at"] is not None else "Price reached the stop.")]
+        elif won:
+            out["state"], out["why"] = "done", [("Target 1 was reached", "The planned entry is over. Do not chase it.")]
+        elif age > brandt.FRESH or far > brandt.FAR:
+            out["state"], out["why"] = "running", [("Too late to enter", f"The breakout was {age} candles ago and price is {max(far, 0):.1f} candle sizes past the boundary. Wait for the next setup.")]
+        else:
+            out["state"], out["decision"] = "new", "LONG" if d == 1 else "SHORT"
+        if age > 30 and out["state"] in ("rejected", "failed", "done"):
+            out["setup"], out["state"], out["why"] = None, "none", []
+        return out
+
+    async def classic_frames(self, symbol):
+        """The market in six timeframes."""
+        out = []
+        for tf in brandt.VIEW:
+            try:
+                closed, _, _ = await self.feed.series("crypto", symbol, tf, max_age=30)
+            except SourceError as err:
+                if err.code in ("waiting", "blocked", "unreachable", "banned"):
+                    raise
+                out.append({"tf": tf, "error": err.message})
+                continue
+            k = ("frame", self.feed.adapter("crypto").name, symbol, tf)
+            kept = self.classic.get(k)
+            if not kept or kept["at"] != closed[-1][T]:
+                e = Engine(self.params(), light=True)
+                for c in closed:
+                    e.step(c)
+                hi, lo = ([s["price"] for s in e.swings if s["kind"] == x][-2:] for x in "HL")
+                a, b = (len(hi) == 2 and (hi[1] > hi[0]) - (hi[1] < hi[0])), (len(lo) == 2 and (lo[1] > lo[0]) - (lo[1] < lo[0]))
+                got = patterns.find(closed, e.atr, self.params())
+                kept = self.classic[k] = {"at": closed[-1][T], "row": {"tf": tf, "trend": e.trend[-1] if len(closed) >= 60 else None, "highs": a or 0, "lows": b or 0, "rsi": e.rsi[-1], "macd": 1 if e.hist[-1] > 0 else -1, "pattern": (brandt.NAMES.get(got["key"]) or got["name"]) if got else None, "state": got["state"] if got else None, "candles": len(closed)}}
+            out.append(kept["row"])
+        return out
+
+    async def classic_view(self, symbol, tf):
+        settings, cost = self.classic_settings(), self.choices()["cost"]["crypto"]
+        found, closed, forming = await self.classic_found(symbol, tf)
+        book, a = self.journal(), self.feed.adapter("crypto")
+        answer = self.classic_answer(found, closed, forming, settings, self.classic_guards(settings, book))
+        e, n, cs = found["engine"], len(closed) - 1, closed
+        rate = oi = None
+        try:
+            rates = await self.feed.funding("crypto", symbol, 90)
+            rate, oi = rates[-1][1] if rates else None, await self.feed.open_interest("crypto", symbol)
+        except SourceError:
+            pass
+        higher = self.classic.get((a.name, symbol, HIGHER[tf][0])) if HIGHER[tf][0] else None
+        far = [(z["lo"], z["hi"]) for z in higher["found"]["engine"].zones if z["touches"] >= 2] if higher else []
+        price, levels = (forming or cs[-1])[C], []
+        for z in e.zones:
+            if z["touches"] < e.p["sr.min_touches"]:
+                continue
+            d = z["side"]
+            back = sum(1 for c in cs[-300:] if c[brandt.L] <= z["hi"] < c[C]) if d == 1 else sum(1 for c in cs[-300:] if c[brandt.H] >= z["lo"] and c[C] < z["lo"])
+            both = any(lo <= z["hi"] and z["lo"] <= hi for lo, hi in far)
+            levels.append({"kind": "support" if d == 1 else "resistance", "lo": z["lo"], "hi": z["hi"], "from": cs[z["i"]][T], "side": d, "touches": z["touches"], "rejections": back, "higher": both, "strength": min(100, 0.7 * e.strength(z, n) + 15 * both + 15 * min(1, back / 4))})
+        levels = sorted((z for z in levels if z["strength"] >= 20), key=lambda z: abs((z["lo"] + z["hi"]) / 2 - price))[:7]
+        zones = sorted(({"kind": "demand" if d == 1 else "supply", "lo": b["lo"], "hi": b["hi"], "from": cs[b["i"]][T], "side": d, "state": b["state"]} for d in (1, -1) for b in e.blocks[d]), key=lambda b: abs((b["lo"] + b["hi"]) / 2 - price))[:4]
+        breaks = [{"time": cs[s["i"]][T], "side": s["side"], "name": s["name"], "edge": s["edge"], "score": s["score"], "fate": brandt.after(s, cs, e.atr[n])["state"], "passed": not brandt.verdict(s, settings), "why": s["fails"][:1]} for s in found["breaks"][-8:]]
+        s = answer["setup"]
+        plan = brandt.position(s["plan"], settings, book["equity"], cost, rate) if s and answer["decision"] != "NO TRADE" else None
+        first = max(0, n - 399)
+        vwap, pv, vol, k = [], 0.0, 0.0, None
+        for c in cs[first:]:
+            if hours.day_of("crypto", c[T]) != k:
+                k, pv, vol = hours.day_of("crypto", c[T]), 0.0, 0.0
+            pv, vol = pv + (c[brandt.H] + c[brandt.L] + c[C]) / 3 * c[5], vol + c[5]
+            vwap.append(pv / vol if vol else None)
+        shown = s or None
+        got = found["now"]
+        lines = [{"from": cs[x][T], "to": cs[min(y, n)][T], "a": v, "b": w} for x, y, v, w in (shown["lines"] if shown else got["lines"] if got else [])]
+        label, why = self.feed.label("crypto", tf, cs[-1][X], time.time())
+        parts = lambda x: {**{q: x[q] for q in ("time", "name", "side", "edge", "score", "parts", "plan", "quality", "height", "filters")}, "at": cs[x["i"]][T]}
+        return {"symbol": symbol, "tf": tf, "source": a.name, "label": label, "label_why": why, "price": price, "atr": e.atr[-1], "candles": [c[:7] for c in cs[first:]], "forming": forming[:7] if forming else None, "now": self.feed.web.now(),
+                "answer": {**answer, "setup": parts(s) if s else None}, "position": plan, "levels": levels, "zones": zones, "breaks": breaks, "lines": lines, "pattern": (s["name"] if s else brandt.NAMES[got["key"]] if got else None), "funding": rate, "oi": oi, "profile": brandt.profile(cs, n), "rvol": e.rvol[-1],
+                "emas": {"20": e.fast[first:], "50": e.slow[first:], "200": found["more"]["ema200"][first:]}, "vwap": vwap, "settings": settings, "journal": {**{q: v for q, v in book.items() if q != "rows"}, "rows": [{q: r.get(q) for q in ("symbol", "tf", "time", "side", "pattern", "score", "plan", "events", "done", "r", "risk")} for r in book["rows"][:60]]}}
+
+    async def classic_board(self, tf):
+        """The answer for each coin of the watchlist."""
+        settings = self.classic_settings()
+        guards, out = self.classic_guards(settings, self.journal()), []
+        for _, symbol in self.choices()["watch"]:
+            try:
+                found, closed, forming = await self.classic_found(symbol, tf)
+                a = self.classic_answer(found, closed, forming, settings, guards)
+                s = a["setup"]
+                out.append({"symbol": symbol, "price": (forming or closed[-1])[C], "decision": a["decision"], "state": a["state"], "pattern": s["name"] if s else a["watch"]["name"] if a["watch"] else None, "score": s["score"] if s else None, "why": a["why"][:1], "watch": a["watch"], "trend": found["engine"].trend[-1], "day": next((c[C] for c in reversed(closed) if c[T] <= time.time() - 86400), None)})
+            except SourceError as e:
+                if e.code in ("waiting", "blocked", "unreachable", "banned"):
+                    raise
+                out.append({"symbol": symbol, "error": e.message})
+        return out
+
+    async def log_classic(self, symbol, tf):
+        """Writes a new setup once, right after the candle closes, and sends the alerts you switched on."""
+        try:
+            found, closed, forming = await self.classic_found(symbol, tf)
+        except SourceError:
+            return
+        now, end, n = self.feed.web.now(), closed[-1][X], len(closed) - 1
+        if now - end > max(120, TIMEFRAMES[tf] / 4) or (symbol, tf, end) in self.told:
+            return
+        self.told = {k for k in self.told if now - k[2] < 7 * 86400} | {(symbol, tf, end)}
+        settings, e, link = self.classic_settings(), found["engine"], f"#/brandt/{symbol}/{tf}"
+        on = settings["alerts"]
+        for s in found["breaks"][-4:]:
+            if s["i"] == n and on["break"]:
+                await self.tell(f"{symbol} {tf}: {'breakout' if s['side'] == 1 else 'breakdown'}", f"{s['name']} closed past {s['edge']:.6g}. Score {s['score']:.0f} of 100.", link)
+            fate = brandt.after(s, closed, e.atr[n])
+            if fate["at"] == n and on["fail"]:
+                await self.tell(f"{symbol} {tf}: {fate['state']}", f"The {s['name'].lower()} break at {s['edge']:.6g} did not hold.", link)
+        if on["level"]:
+            c = closed[-1]
+            for z in e.zones:
+                if z["touches"] >= 3 and e.strength(z, n) >= 50 and ((z["side"] == 1 and c[brandt.L] <= z["hi"] < c[C]) or (z["side"] == -1 and c[brandt.H] >= z["lo"] > c[C])):
+                    await self.tell(f"{symbol} {tf}: rejected at {'support' if z['side'] == 1 else 'resistance'}", f"Zone {z['lo']:.6g} to {z['hi']:.6g}.", link)
+                    break
+        s = found["breaks"][-1] if found["breaks"] else None
+        if not s or s["i"] != n or brandt.verdict(s, settings) + self.classic_guards(settings, self.journal()):
+            return
+        if any(x["symbol"] == symbol and not x["done"] for x in self.store.signals(500) if x.get("setup") == "brandt"):
+            return                                          # one trade at a time for each coin
+        source, cost = self.feed.adapter("crypto").name, self.choices()["cost"]["crypto"]
+        body = {"market": "crypto", "symbol": symbol, "tf": tf, "source": source, "label": self.feed.label("crypto", tf, end, time.time())[0], "rules": self.rules_id(), "cost": cost, "side": s["side"], "decision": "BUY" if s["side"] == 1 else "SELL", "setup": "brandt", "score": s["score"],
+                "pattern": s["name"], "parts": s["parts"], "plan": s["plan"], "time": end, "risk": settings["risk"], "leverage": settings["leverage"], "changed_settings": {}}
+        if body["label"] == "LIVE" and self.store.add_signal(f"{source}|crypto|{symbol}|{tf}|{int(end)}|{s['side']}|brandt", body) and on["setup"]:
+            p = s["plan"]
+            await self.tell(f"{'LONG' if s['side'] == 1 else 'SHORT'} setup: {symbol} {tf}", f"{s['name']}, score {s['score']:.0f} of 100 (not a chance of winning). Entry about {p['entry']:.6g}, stop {p['stop']:.6g}, target 1 {p['t1']:.6g}.", link)
+
+    async def follow_classic(self):
+        for s in [x for x in self.store.signals(500) if x.get("setup") == "brandt" and not x["done"]]:
+            if s["source"] != self.feed.adapter("crypto").name:
+                continue
+            try:
+                candles, _ = await self._candles_after("crypto", s["symbol"], s["tf"], s["time"])
+                funding = await self.feed.funding("crypto", s["symbol"], 90)
+            except SourceError:
+                continue
+            if not candles:
+                continue
+            t = brandt.follow(s["plan"], candles, 0, s["cost"], funding)
+            events, final = ([(candles[0][T], "not filled", candles[0][1])], None) if t is None else (t["events"], t["r"] if t["done"] else None)
+            seen = {e["event"] for e in s["events"]}
+            for k, (when, what, price) in enumerate(events):
+                if what not in seen:
+                    last = t is not None and t["done"] and k == len(events) - 1
+                    self.store.run("INSERT OR IGNORE INTO signal_events(signal,at,event,price,r) VALUES(?,?,?,?,?)", s["id"], when, what, price, final if last else None)
+                    if what != "filled" and self.classic_settings()["alerts"]["exit"]:
+                        await self.tell(f"{s['symbol']} {s['tf']}: {what}", f"{s['pattern']}: {what} at {price:.6g}." + (f" Result {final:+.2f}R after costs." if last else ""), f"#/brandt/{s['symbol']}/{s['tf']}")
+
+    def start_classic_test(self, symbols, tf):
+        if tf not in brandt.DAYS:
+            raise ValueError(f"Choose one of {', '.join(brandt.DAYS)}.")
+        if any(t["state"] == "running" for t in self.tests.values()):
+            raise ValueError("A test is already running. Wait until it is done.")
+        self.count += 1
+        number = f"{int(time.time())}-{self.count}"
+        job = self.tests[number] = {"state": "running", "text": "Starting…", "result": None}
+        while len(self.tests) > 4:
+            self.tests.popitem(last=False)
+        job["task"] = asyncio.create_task(self._classic_test(job, symbols, tf))
+        return number
+
+    async def _classic_test(self, job, symbols, tf):
+        params, cost, settings = self.params(), self.choices()["cost"]["crypto"], self.classic_settings()
+        try:
+            data, days = {}, brandt.DAYS[tf]
+            for symbol in symbols:
+                job["text"], name = f"{symbol}: downloading history…", self.feed.adapter("crypto").name
+                candles = await self.feed.history("crypto", symbol, tf, days)
+                if len(candles) < params["gate.warmup"] + 200:
+                    continue                                # a young coin: the others still count
+                higher = [await self.feed.history("crypto", symbol, h, days + 150 * TIMEFRAMES[h] / 86400) for h in HIGHER[tf] if h]
+                funding = await self.feed.funding("crypto", symbol, days)
+                if self.feed.adapter("crypto").name != name:
+                    raise SourceError("changed", "The price source changed during the test. Please run it again.")
+                job["text"] = f"{symbol}: finding patterns in {len(candles):,} candles…"
+                data[symbol] = (candles, await asyncio.to_thread(brandt.walk, candles, higher, params, cost), funding)
+            if not data:
+                raise SourceError("short", f"These coins have too few candles on {tf}.")
+            job["text"] = "Following every trade…"
+            job |= {"state": "done", "text": "", "result": {**await asyncio.to_thread(brandt.report, data, params, settings, cost, tf), "source": self.feed.adapter("crypto").name}}
         except SourceError as e:
             job |= {"state": "failed", "text": e.message}
         except Exception as e:

@@ -1,5 +1,7 @@
 """The app cannot trade, and nothing of the removed account connection is left."""
 import re
+import shutil
+import subprocess
 
 import pytest
 
@@ -64,6 +66,16 @@ def test_every_name_a_page_imports_exists():
     static = ROOT / "services/api/app/static"
     for f in static.glob("*.js"):
         for names, source in re.findall(r'import \{([^}]*)\} from "/static/([\w-]+\.js)"', f.read_text()):
-            made = set(re.findall(r"export (?:const|let|function|async function) (\$|\w+)", (static / source).read_text()))
+            made = set(re.findall(r"export (?:const|let|class|function|async function) (\$|\w+)", (static / source).read_text()))
             asked = [n.strip() for n in names.split(",")]
             assert set(asked) <= made and len(asked) == len(set(asked)), (f.name, set(asked) - made)
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="Node.js is not installed here")
+def test_every_page_file_can_be_read_by_a_browser(tmp_path):
+    """One misplaced bracket stops the whole app."""
+    for f in (ROOT / "services/api/app/static").glob("*.js"):
+        copy = tmp_path / (f.stem + ".mjs")
+        copy.write_text(f.read_text())
+        r = subprocess.run(["node", "--check", str(copy)], capture_output=True, text=True, timeout=30)
+        assert r.returncode == 0, (f.name, r.stderr[:400])

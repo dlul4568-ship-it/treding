@@ -3,9 +3,10 @@ import * as chart from "/static/chart.js";
 import * as pages from "/static/pages.js";
 import * as learn from "/static/learn.js";
 import * as tester from "/static/tester.js";
+import * as brandt from "/static/brandt.js";
 
-const ICONS = { home: "M4 11 12 4l8 7v9h-5v-6H9v6H4z", chart: "M6 4v16M6 8h0M12 7v13M18 3v14M4 8h4v7H4zM10 10h4v6h-4zM16 6h4v7h-4z", scan: "M4 6h16M4 12h10M4 18h6M17 14a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM19.5 19.5 22 22", test: "M4 20V4M4 20h16M7 15l4-5 3 3 5-7", learn: "M4 5.5c3-1.200 5.500-1 8 .8 2.500-1.800 5-2 8-.8V18c-3-1.200-5.500-1-8 .8-2.500-1.800-5-2-8-.8zM12 6.300v12.500", settings: "M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4" };
-const PAGES = [["", "Home", "home", pages.home], ["chart", "Chart", "chart", chart.show], ["scanner", "Scanner", "scan", pages.scanner], ["backtest", "Backtest", "test", pages.backtest],
+const ICONS = { brandt: "M4 18 9 9l4 6 4-9M4 5h11M13 21h7M17 3l3 3-3 3", home: "M4 11 12 4l8 7v9h-5v-6H9v6H4z", chart: "M6 4v16M6 8h0M12 7v13M18 3v14M4 8h4v7H4zM10 10h4v6h-4zM16 6h4v7h-4z", scan: "M4 6h16M4 12h10M4 18h6M17 14a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM19.5 19.5 22 22", test: "M4 20V4M4 20h16M7 15l4-5 3 3 5-7", learn: "M4 5.5c3-1.200 5.500-1 8 .8 2.500-1.800 5-2 8-.8V18c-3-1.200-5.500-1-8 .8-2.500-1.800-5-2-8-.8zM12 6.300v12.500", settings: "M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4" };
+const PAGES = [["", "Home", "home", pages.home], ["chart", "Chart", "chart", chart.show], ["brandt", "Brandt", "brandt", brandt.show], ["scanner", "Scanner", "scan", pages.scanner], ["backtest", "Backtest", "test", pages.backtest],
   ["learn", "Learn", "learn", learn.show], ["settings", "Settings", "settings", pages.settings], ["signals", "", "", pages.signals], ["tester", "", "", tester.show]];
 
 function icon(d) {
@@ -51,7 +52,7 @@ const copy = () => { if (!document.hidden) syncRecord().catch(() => {}); };
 setInterval(copy, 60000); copy();
 
 /* When Binance pauses the server's shared address, this page reads the public prices itself and hands them to the server. Reading only, and only these two addresses. */
-const PRICES = ["https://fapi.binance.com/", "https://data-api.binance.vision/"], rest = (ms) => new Promise((r) => setTimeout(r, ms));
+const PRICES = ["https://fapi.binance.com/", "https://data-api.binance.vision/", "https://api.bybit.com/"], rest = (ms) => new Promise((r) => setTimeout(r, ms));
 async function fetchPrices(job) {
   if (!PRICES.some((x) => job.url.startsWith(x))) return;
   let state = 0, text = "";

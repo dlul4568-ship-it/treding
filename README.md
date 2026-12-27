@@ -59,6 +59,7 @@ Paste each key after its `=` sign, save, and refresh the page. No restart is nee
 |---|---|
 | **Home** | Your first watched market, running signals and every other watched market |
 | **Chart** | Live price every second, a countdown to the close of the current candle, automatic zones, and the name of the chart pattern price is making, such as a double top or a triangle. It opens on 15m with candles. The list beside LIVE switches to bars or hollow candles. **Layers** switches each drawing or indicator on and off, **Draw** has five tools, **Alert** sets a price alert. **Rotate** (on a computer: Full screen) shows it wide on a phone. BUY or SELL stands beside the price: solid for a signal, outlined for a lean. The panel shows the reasons and a plain-English explanation |
+| **Brandt** | A strategy inspired by classical chart patterns. It answers BUY, SELL or not now for any coin, with stop, targets and size, keeps a journal, and shows what it earned in the past. It is not Peter Brandt's own strategy. Details: `docs/5-brandt-strategy.md` |
 | **Scanner** | All watched symbols and timeframes, with filters. The signal log is here too |
 | **Backtest** | Tests the app's rules on years of history and says plainly whether they had an edge. **My strategy** does the same with your own rules, keeps the last 20% locked for a final check, and compares you with chance |
 | **Learn** | What gap, part filled, sweep, BOS, CHoCH, order block and every other word means, with drawings |

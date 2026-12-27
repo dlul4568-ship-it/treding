@@ -12,7 +12,7 @@ const fade = (hex, a) => hex + Math.round(a * 255).toString(16).padStart(2, "0")
 const FONT = '12.5px "Anek Latin", system-ui, sans-serif';
 
 /* Everything drawn on top of the candles that the chart library does not have. */
-class Overlay {
+export class Overlay {
   constructor(state) {
     this.s = state;
     const view = (order, paint) => ({ zOrder: () => order, renderer: () => ({ draw: (target) => target.useMediaCoordinateSpace(({ context, mediaSize }) => paint(context, mediaSize)) }) });

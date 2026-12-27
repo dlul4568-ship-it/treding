@@ -12,11 +12,12 @@ HIGHER = RULES["higher_timeframes"]
 TIMEFRAMES = {"1m": 60, "5m": 300, "15m": 900, "1h": 3600, "4h": 14400, "1D": 86400, "1W": 604800}
 
 CHOICES = {
-    "crypto_source": os.environ.get("CRYPTO_SOURCE") if os.environ.get("CRYPTO_SOURCE") in ("binance", "binance-spot", "okx") else "binance",
+    "crypto_source": os.environ.get("CRYPTO_SOURCE") if os.environ.get("CRYPTO_SOURCE") in ("binance", "binance-spot", "bybit", "okx") else "binance",
     "watch": [["crypto", "BTCUSDT"], ["crypto", "ETHUSDT"], ["crypto", "SOLUSDT"]],
     "scan": ["15m", "1h", "4h", "1D"],
     "cost": {"crypto": 0.07},      # percent of value for each side: fees plus slippage
     "telegram": False,
+    "brandt": {},                                            # settings of the Brandt-inspired strategy, checked in brandt.py
     "ai": False,
 }
 
@@ -25,7 +26,7 @@ CHOICES = {
 RETIRED = {"account", "leverage", "mmr"}
 RETIRED_PARAMS = ("risk.", "gate.open_skip_min", "gate.close_skip_min")
 
-VERSION = "2.3"
+VERSION = "2.4"
 
 
 def _files():

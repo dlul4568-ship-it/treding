@@ -86,7 +86,7 @@ class Store:
                     continue
                 b = json.loads(text)
                 parts = name.split("|")
-                if len(parts) != 6 or [b.get("source"), b.get("market"), b.get("symbol"), b.get("tf"), str(int(b.get("time", 0))), str(b.get("side"))] != parts or b.get("decision") not in ("BUY", "SELL") or not isinstance(b.get("plan"), dict) or at < b["time"]:
+                if parts[6:] not in ([], ["brandt"]) or (parts[6:] == ["brandt"]) != (b.get("setup") == "brandt") or [b.get("source"), b.get("market"), b.get("symbol"), b.get("tf"), str(int(b.get("time", 0))), str(b.get("side"))] != parts[:6] or b.get("decision") not in ("BUY", "SELL") or not isinstance(b.get("plan"), dict) or at < b["time"]:
                     continue
                 last = self.rows("SELECT hash FROM signals ORDER BY id DESC LIMIT 1")
                 prev = last[0]["hash"] if last else "start"
@@ -120,14 +120,15 @@ class Store:
         for e in self.rows("SELECT * FROM signal_events ORDER BY at, id"):
             events.setdefault(e["signal"], []).append(e)
         for r in self.rows("SELECT * FROM signals ORDER BY id DESC LIMIT ?", limit):
-            ev = events.get(r["id"], [])
-            out.append({"id": r["id"], "name": r["name"], "logged_at": r["at"], **json.loads(r["body"]), "events": ev, "done": any(e["event"] in DONE for e in ev),
-                        "r": next((e["r"] for e in reversed(ev) if e["event"] in DONE), None)})
+            ev, body = events.get(r["id"], []), json.loads(r["body"])
+            final = DONE - {"target 2"} | {"target 3"} if body.get("setup") == "brandt" else DONE
+            out.append({"id": r["id"], "name": r["name"], "logged_at": r["at"], **body, "events": ev, "done": any(e["event"] in final for e in ev),
+                        "r": next((e["r"] for e in reversed(ev) if e["event"] in final), None)})
         return sorted(out, key=lambda s: -s.get("time", s["logged_at"]))
 
     def notice(self, title, text, link=""):
         return self.run("INSERT INTO notices(at,title,text,link) VALUES(?,?,?,?)", time.time(), title, text, link)
 
 
-EVENTS = {"filled", "target 1", "stop", "stop at entry", "target 2", "time limit", "not filled", "cancelled before entry"}
+EVENTS = {"filled", "target 1", "target 3", "stop", "stop at entry", "target 2", "time limit", "not filled", "cancelled before entry"}
 DONE = {"stop", "stop at entry", "target 2", "time limit", "not filled", "cancelled before entry"}
