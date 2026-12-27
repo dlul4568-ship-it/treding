@@ -72,7 +72,7 @@ Paste each key after its `=` sign, save, and refresh the page. No restart is nee
 
 **Install it as an app:** in Chrome or Edge, use the install icon in the address bar. `start.py` must still be running.
 
-**Crypto prices come from Binance futures.** Where Binance does not serve your country, or has paused your server's address, the app uses Binance's public spot prices instead and says so.
+**Crypto prices come from Binance futures.** If Binance does not answer your server's address, your open page reads the public prices itself and hands them to the server. If futures do not answer there either, the app uses Binance's public spot prices and says so.
 
 ### What the result means
 

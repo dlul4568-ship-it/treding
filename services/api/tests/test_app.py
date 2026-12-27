@@ -226,7 +226,7 @@ def test_wrong_computer_clock_does_not_freeze_the_price():
 def test_blocked_source_is_an_error_not_demo_data():
     with pytest.raises(sources.SourceError) as e:
         fetch("binance", "1h", lambda r: httpx.Response(451, json={}))
-    assert e.value.code == "blocked"
+    assert e.value.code == "waiting"
 
 
 def test_upstox_india(monkeypatch):
@@ -465,22 +465,60 @@ def test_peaks_and_dips_never_move():
         assert patterns.pivots(cs[:n], [2.0] * n, 2.5) == [p for p in full if p["at"] < n]
 
 
-def test_binance_futures_first_and_spot_only_where_it_is_refused():
-    async def go(code):
-        f = Feed(web=None)
-        async def prices(symbols):
-            if code:
-                raise SourceError(code, "no")
-            return {}
-        f.crypto["binance"].prices = prices
-        await f.settle()
-        return f.crypto_source, bool(f.note)
-    assert asyncio.run(go("")) == ("binance", False)
-    assert asyncio.run(go("blocked")) == asyncio.run(go("banned")) == ("binance-spot", True)
-    assert asyncio.run(go("unreachable")) == ("binance", False)           # a short network problem changes nothing
+def paused_web(code=418, **device):
+    """A server whose address Binance refuses, and what the owner's device gets for the same addresses."""
+    seen = []
+
+    def reply(r):
+        seen.append(r.url.host)
+        return httpx.Response(code, json={"code": -1003, "msg": f"IP banned until {int((time.time() + 3600) * 1000)}."})
+    return sources.Web(httpx.MockTransport(reply)), seen
 
 
-def test_a_ban_in_the_middle_switches_once_and_never_mixes_sources(tmp_path):
+async def helper(web, answers, asked):
+    while True:
+        for job in await web.device.work(1):
+            asked.append(job["url"])
+            web.device.answer(job["id"], *next(v for k, v in answers.items() if k in job["url"]))
+
+
+ROWS = json.dumps([[int((time.time() // H - 3 + n) * H * 1000), "1", "3", "0.5", "2", "10"] for n in range(4)])
+
+
+@pytest.mark.parametrize("futures,source", [((200, ROWS), "Binance futures"), ((0, ""), "Binance spot"), ((451, "{}"), "Binance spot")])
+def test_prices_come_through_the_device_when_the_server_is_refused(futures, source):
+    async def go():
+        web, seen = paused_web()
+        feed, asked = Feed(web=web), []
+        with pytest.raises(SourceError) as e:                            # nobody has the page open yet
+            await feed.series("crypto", "BTCUSDT", "1h")
+        assert e.value.code == "waiting" and seen == ["fapi.binance.com"]
+        task = asyncio.create_task(helper(web, {"fapi.binance.com": futures, "data-api": (200, ROWS)}, asked))
+        await asyncio.sleep(0.05)
+        closed, forming, _ = await feed.series("crypto", "BTCUSDT", "1h")
+        task.cancel()
+        assert len(closed) == 3 and forming and feed.adapter("crypto").name == source and "through your phone" in feed.note
+        assert seen.count("fapi.binance.com") == 1                       # a pause is respected: the server itself does not ask again
+        assert all(u.startswith(("https://fapi.binance.com/", "https://data-api.binance.vision/")) for u in asked)
+    asyncio.run(go())
+
+
+def test_a_server_that_is_not_refused_never_needs_the_device():
+    async def go():
+        web = sources.Web(httpx.MockTransport(lambda r: httpx.Response(200, text=ROWS)))
+        feed = Feed(web=web)
+        assert (await feed.series("crypto", "BTCUSDT", "1h"))[0] and not web.paused and not feed.note and web.device.count == 0
+    asyncio.run(go())
+
+
+def test_the_page_can_only_answer_a_question_that_was_asked(web):
+    app = {"X-App": "1"}
+    assert web.post("/api/relay", json={"id": 99, "status": 200, "text": "[]"}, headers=app).status_code == 200      # nothing waits for it, so nothing happens
+    assert web.post("/api/relay", json={"id": 1, "status": 200, "text": "x" * 3_000_001}, headers=app).status_code == 400
+    assert web.post("/api/relay", json={"id": 1, "status": 200, "text": ""}).status_code == 403
+
+
+def test_a_source_that_changes_in_the_middle_is_never_mixed(tmp_path):
     async def go():
         s = service(tmp_path)
         futures, asked = s.feed.crypto["binance"], []
@@ -488,20 +526,12 @@ def test_a_ban_in_the_middle_switches_once_and_never_mixes_sources(tmp_path):
 
         async def candles(symbol, tf, start):
             asked.append(tf)
-            if len(asked) > 1:                                          # the first chart arrives, then the ban starts
-                raise SourceError("banned", "no")
+            if len(asked) > 1:
+                raise SourceError("blocked", "no")
             return await real(symbol, tf, start)
-        futures.candles, s.feed.crypto["binance-spot"].candles = candles, real
+        spot = s.feed.crypto["binance-spot"]
+        futures.candles, spot.candles = candles, real
         a = await s.analyse("crypto", "BTCUSDT", "1h")
-        b = await s.analyse("crypto", "ETHUSDT", "1h")
-        return a, b, asked, s.feed
-    a, b, asked, feed = asyncio.run(go())
-    assert a["source"] == b["source"] == feed.crypto["binance-spot"].name and feed.note
-    assert len(asked) == 2                                              # it stopped asking at once
-
-
-def test_a_ban_is_recognised():
-    web = sources.Web(httpx.MockTransport(lambda r: httpx.Response(418, json={"code": -1003, "msg": "banned until 1"})))
-    with pytest.raises(SourceError) as e:
-        asyncio.run(sources.Binance(web).candles("BTCUSDT", "1h", time.time() - 9000))
-    assert e.value.code == "banned"
+        return a["source"], spot.name, len(asked)
+    source, spot, asked = asyncio.run(go())
+    assert source == spot and asked == 2

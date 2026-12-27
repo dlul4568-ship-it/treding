@@ -1,4 +1,4 @@
-import { $, el, load, keep, toast, status, logo, APP_NAME } from "/static/core.js";
+import { $, el, load, send, keep, toast, status, logo, APP_NAME } from "/static/core.js";
 import * as chart from "/static/chart.js";
 import * as pages from "/static/pages.js";
 import * as learn from "/static/learn.js";
@@ -46,5 +46,19 @@ async function notices() {
   } catch { /* the screen itself shows when the app is not answering */ }
 }
 setInterval(notices, 8000); notices();
+
+/* When Binance pauses the server's shared address, this page reads the public prices itself and hands them to the server. Reading only, and only these two addresses. */
+const PRICES = ["https://fapi.binance.com/", "https://data-api.binance.vision/"], rest = (ms) => new Promise((r) => setTimeout(r, ms));
+async function fetchPrices(job) {
+  if (!PRICES.some((x) => job.url.startsWith(x))) return;
+  let state = 0, text = "";
+  try { const r = await fetch(job.url, { credentials: "omit", cache: "no-store" }); state = r.status; text = await r.text(); } catch { /* the browser may not read it: the server is told with 0 */ }
+  await send("/api/relay", { id: job.id, status: state, text });
+}
+(async () => {
+  for (;;) {
+    try { if (!(await status()).help) { await rest(3000); if (!(await status(true)).help) { await rest(20000); continue; } } await Promise.all((await load("/api/relay")).map((j) => fetchPrices(j).catch(() => {}))); } catch { await rest(4000); }
+  }
+})();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 status().catch(() => {});

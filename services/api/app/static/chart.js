@@ -269,11 +269,15 @@ out, muted("This is a calculator. The app cannot place orders."))];
       if (t.forming) { const c = t.forming; s.data.at(-1)[0] === c[0] ? (s.data[s.data.length - 1] = c) : s.data.push(c); s.a.price = c[4]; candles.update(bar(c)); volume?.update(vol(c)); ticker(c[4], t.label, t.asked); if (!pointing) hover({}); }
     } catch (e) { fill(state, badge("STALE", e.message)); } finally { ticking = false; }
   }
-  try { if (!demo) { const got = await load(`/api/drawings?market=${market}&symbol=${encodeURIComponent(symbol)}`), mine = keep.get(drawn, []); s.draw = got ?? mine; if (!got && mine.length) store().catch(() => {}); } await read(); } catch (e) {
+  async function first(tries = 0) {
+    try { if (!demo) { const got = await load(`/api/drawings?market=${market}&symbol=${encodeURIComponent(symbol)}`), mine = keep.get(drawn, []); s.draw = got ?? mine; if (!got && mine.length) store().catch(() => {}); } await read(); } catch (e) {
+    if (e.code === "waiting" && tries < 12) { fill(state, badge("CONNECTING")); fill(body, box("Getting prices through this device", busy(e.message))); await new Promise((r) => setTimeout(r, 2500)); return gone ? null : first(tries + 1); }
     fill(state, badge("NO DATA"));
     const fix = e.code === "blocked" ? button("Use Binance spot prices instead", async () => { await change({ crypto_source: "binance-spot" }); show(place, [market, symbol, tf]); }) : e.code === "no_key" || e.code === "refused" ? link("Set up this market", "#/settings") : button("Try again", () => show(place, [market, symbol, tf]));
     fill(body, box("No prices", note(e.message), el("div", { className: "actions" }, fix, link("See it with made-up prices", `#/chart/${market}/${encodeURIComponent(symbol)}/${tf}/demo`))));
   }
+  }
+  first();
   const again = async () => { await tick(); if (!gone) timer = setTimeout(again, 1000 * wait); };
   timer = setTimeout(again, 1000);
   const clockTimer = setInterval(closes, 1000);

@@ -97,6 +97,7 @@ Market candles stay in memory and are not saved.
 
 - Keys live in environment variables or in the private file `.env` beside the app. They are never sent back to the browser, and tests check the answers for them.
 - No key this app uses for charts needs trading rights: public crypto prices need no key and Upstox's Analytics Token is read-only. Tests fail if code that could place an order appears anywhere.
+- When Binance refuses the server's address, the signed-in page reads public prices from two Binance addresses and hands them over (`/api/relay`). The page's security policy allows no other outside address, and only reading.
 - The service listens on `127.0.0.1` only, refuses other host names, and refuses any change that does not come from its own page. On your own computer there is no login, because nothing else can reach it.
 - On a server, `server/install.sh` puts Caddy in front for HTTPS and sets `APP_DOMAIN`. The app then refuses to start without a password and answers nothing but the sign-in page without a session. The ID and password come from outside the code: a private file on your own server, where the password is only a scrypt hash, or the private settings of a platform such as Render. Sessions are stored only as fingerprints, and five wrong tries block an address for 15 minutes (20 in total on a platform). The service runs as its own user, can write only to `data/`, and cannot change its own code.
 

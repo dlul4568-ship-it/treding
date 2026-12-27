@@ -188,7 +188,7 @@ class Service:
             except Exception as e:                          # one bad round must not stop the watcher
                 self.problem = f"{type(e).__name__}: {e}"
             self.store.choose("_beat", time.time())
-            await asyncio.sleep(10)
+            await asyncio.sleep(4 if any(r.get("code") == "waiting" for r in self.latest.values()) else 10)
 
     def _say(self):
         """One line in the server's log whenever the state of the data changes. It holds nothing private."""
@@ -206,7 +206,7 @@ class Service:
                 continue
             for tf in picks["scan"]:
                 old, k = self.latest.get((market, symbol, tf)), (market, symbol, tf)
-                if old and old.get("error") and now - old["checked"] < 60:
+                if old and old.get("error") and now - old["checked"] < (4 if old["code"] == "waiting" and self.feed.web.device.here() else 60):
                     continue
                 if old and not old.get("error") and old["source"] == self.feed.adapter(market).name:
                     wait = old["time"] + TIMEFRAMES[tf] + self.feed.adapter(market).delay + 3
@@ -216,7 +216,7 @@ class Service:
                     a = await self.analyse(market, symbol, tf)
                 except SourceError as e:
                     self.latest[k] = {"market": market, "symbol": symbol, "tf": tf, "error": e.message, "code": e.code, "checked": self.feed.web.now()}
-                    if e.code in ("blocked", "refused", "unreachable", "too_many"):
+                    if e.code in ("blocked", "refused", "unreachable", "too_many", "waiting"):
                         break
                     continue
                 d = a["decision"]

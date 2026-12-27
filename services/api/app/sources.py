@@ -6,11 +6,13 @@ import asyncio
 import json
 import math
 import random
+import re
 import time
+from collections import deque
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from typing import Protocol
-from urllib.parse import quote
+from urllib.parse import quote, urlencode, urlsplit
 
 import httpx
 
@@ -38,11 +40,53 @@ class MarketAdapter(Protocol):
     async def open_interest(self, symbol: str) -> dict | None: ...
 
 
+class Device:
+    """Your phone or computer as a helper. Binance pauses addresses that ask too much, and on free hosting many websites share one address.
+    A signed-in page then reads the same public prices itself and hands them over. Only these hosts, only reading."""
+    HOSTS = ("fapi.binance.com", "data-api.binance.vision")
+
+    def __init__(self):
+        self.jobs, self.open, self.seen, self.count, self.bell = deque(), {}, 0.0, 0, asyncio.Event()
+
+    def here(self) -> bool:
+        return time.time() - self.seen < 30
+
+    async def work(self, seconds=20) -> list[dict]:
+        """Waits until there is something to fetch, so the page does not have to keep asking."""
+        self.seen = time.time()
+        if not self.jobs:
+            self.bell.clear()
+            try:
+                await asyncio.wait_for(self.bell.wait(), seconds)
+            except TimeoutError:
+                pass
+        self.seen = time.time()
+        return [self.jobs.popleft() for _ in range(min(6, len(self.jobs)))]
+
+    async def ask(self, url: str) -> tuple[int, str]:
+        self.count += 1
+        number, answer = self.count, asyncio.get_running_loop().create_future()
+        self.open[number] = answer
+        self.jobs.append({"id": number, "url": url})
+        self.bell.set()
+        try:
+            return await asyncio.wait_for(answer, 20)
+        except TimeoutError:
+            raise SourceError("waiting", "Your device did not hand over the prices in time. Trying again.") from None
+        finally:
+            del self.open[number]
+
+    def answer(self, number: int, status: int, text: str):
+        self.seen = time.time()
+        if number in self.open and not self.open[number].done():
+            self.open[number].set_result((status, text))
+
+
 class Web:
     """The only way out to a data source: a GET request."""
     def __init__(self, transport=None):
         self.http = httpx.AsyncClient(timeout=20, transport=transport, headers={"User-Agent": "trading-analyst/1.0", "Accept": "application/json"})
-        self.ahead = 0.0
+        self.ahead, self.device, self.paused = 0.0, Device(), {}            # paused: {host: until when this server's address must not ask}
 
     def now(self) -> float:
         """The real time. A computer clock that is minutes wrong would otherwise freeze the newest candle."""
@@ -55,7 +99,21 @@ class Web:
             return
         self.ahead = wrong if abs(wrong) > 3 else 0.0
 
+    async def _through_device(self, url, params, who):
+        if not self.device.here():
+            raise SourceError("waiting", f"{who} does not answer this server's address. Prices arrive through your phone or computer while this page is open.")
+        status, text = await self.device.ask(url + ("?" + urlencode(params) if params else ""))
+        if status != 200:                                   # 0: the browser was not allowed to read the answer
+            raise SourceError("blocked" if status in (0, 403, 418, 451) else "source_error", f"{who} did not answer your device (HTTP {status}).")
+        try:
+            return json.loads(text)
+        except ValueError:
+            raise SourceError("unexpected", f"{who} sent an answer in an unexpected format.") from None
+
     async def json(self, url: str, params=None, headers=None, who="The data source"):
+        host = urlsplit(url).hostname
+        if self.paused.get(host, 0) > time.time():
+            return await self._through_device(url, params, who)
         for attempt in range(3):
             try:
                 r = await self.http.get(url, params=params, headers=headers)
@@ -69,10 +127,11 @@ class Web:
                 continue
             break
         self._check_clock(r)
-        if r.status_code == 418:
-            raise SourceError("banned", f"{who} has paused this server's address, because too many requests come from it.")
-        if r.status_code == 451 or (r.status_code == 403 and "binance" in url):
-            raise SourceError("blocked", f"{who} does not serve this location (HTTP {r.status_code}).")
+        if host in Device.HOSTS and r.status_code in (418, 451, 403):
+            until = re.search(r"banned until (\d{13})", r.text)
+            self.paused[host] = max(int(until[1]) / 1000 if until else 0, time.time() + (300 if r.status_code == 418 else 86400))
+            print(f"{who} refuses this server's address (HTTP {r.status_code}). Prices now come through the owner's device.", flush=True)
+            return await self._through_device(url, params, who)
         if r.status_code in (401, 403):
             raise SourceError("refused", f"{who} refused the key or plan (HTTP {r.status_code}).")
         if r.status_code == 429:

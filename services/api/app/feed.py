@@ -14,28 +14,35 @@ class Feed:
         self.web = web or Web()
         self.crypto = {"binance": Binance(self.web), "binance-spot": Binance(self.web, spot=True), "okx": Okx(self.web)}
         self.others = {"india": Upstox(self.web), "us": Alpaca(self.web), "demo": Demo()}
-        self.crypto_source, self.note = crypto_source, ""
+        self.crypto_source, self.gone_spot = crypto_source, ""
         self.cache, self.locks, self.extra = {}, {}, {}
 
     async def settle(self):
-        """Asks Binance futures one question at the start, so a server it does not answer uses spot prices from the first chart."""
-        self.note, trouble = "", ""
+        """Asks Binance futures one question at the start, to learn whether it answers this address."""
+        self.gone_spot = ""
         if self.crypto_source == "binance":
             try:
                 await asyncio.wait_for(self.crypto["binance"].prices(["BTCUSDT"]), 12)
-            except (SourceError, TimeoutError) as e:
-                trouble = "" if self._give_way(e) else f"No answer yet: {getattr(e, 'message', 'timeout')}"
-        print(f"Crypto prices from {self.crypto[self.crypto_source].name}. {self.note or trouble}", flush=True)
+            except (SourceError, TimeoutError):
+                pass
+        print(f"Crypto prices from {self.crypto[self.crypto_source].name}.", flush=True)
+
+    @property
+    def note(self) -> str:
+        """What the screen should say about the crypto source, if anything."""
+        relay = "Binance does not answer this server's address, which other websites share. Prices come through your phone or computer, so keep the page open."
+        host = "data-api.binance.vision" if self.crypto_source == "binance-spot" else "fapi.binance.com" if self.crypto_source == "binance" else ""
+        return " ".join(x for x in (self.gone_spot, relay if self.web.paused.get(host, 0) > time.time() else "") if x)
 
     def _give_way(self, e) -> bool:
-        """Binance futures refuses some countries, and pauses addresses that ask too much. On shared hosting other websites can cause that.
-        Asking on makes a pause longer, so the app stops asking until its next start and uses Binance's public spot prices. The screen says so."""
-        why = {"blocked": "Binance futures does not serve the place where this app runs", "banned": "Binance has paused futures prices for this server's address, which other websites share"}.get(getattr(e, "code", ""))
-        if why and self.crypto_source == "binance":
-            self.crypto_source, self.note = "binance-spot", f"{why}. These are Binance spot prices."
-            print(self.note, flush=True)
+        """Futures were refused for this server and for the owner's device too. Spot prices are used until the next start, and the screen says so."""
+        if getattr(e, "code", "") != "blocked":
+            return False
+        if self.crypto_source == "binance":
+            self.crypto_source, self.gone_spot = "binance-spot", "Binance futures did not answer, so these are Binance spot prices."
+            print(self.gone_spot, flush=True)
             return True
-        return bool(why and self.note)                      # another request already switched
+        return bool(self.gone_spot)                         # another request already switched
 
     async def _or_spot(self, market, work):
         try:
