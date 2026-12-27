@@ -13,6 +13,10 @@ services:
         value: 3.12.8
       - key: TZ
         value: Asia/Kolkata
+      - key: APP_DOMAIN          # your own domain; the onrender.com link works too
+        value: cry-pto.agency,www.cry-pto.agency
+      - key: CRYPTO_SOURCE       # works from every location; free hosting forgets a change made in Settings
+        value: binance-spot
       - key: APP_USER
         sync: false
       - key: APP_PASSWORD

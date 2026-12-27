@@ -13,7 +13,7 @@ HIGHER = RULES["higher_timeframes"]
 TIMEFRAMES = {"1m": 60, "5m": 300, "15m": 900, "1h": 3600, "4h": 14400, "1D": 86400, "1W": 604800}
 
 CHOICES = {
-    "crypto_source": "binance",
+    "crypto_source": os.environ.get("CRYPTO_SOURCE") if os.environ.get("CRYPTO_SOURCE") in ("binance", "binance-spot", "okx") else "binance",
     "watch": [["crypto", "BTCUSDT"], ["crypto", "ETHUSDT"], ["crypto", "SOLUSDT"],
               ["india", "NIFTY 50"], ["india", "BANKNIFTY"], ["india", "RELIANCE"], ["india", "HDFCBANK"],
               ["us", "SPY"], ["us", "QQQ"], ["us", "AAPL"], ["us", "NVDA"]],

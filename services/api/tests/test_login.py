@@ -126,6 +126,13 @@ def test_platform_login_comes_from_its_settings(site, monkeypatch):
     assert [sign_in(site, "guess").status_code for _ in range(21)][-1] == 429
 
 
+def test_every_web_address_from_the_settings_is_accepted():
+    code = "from app import login, main; from fastapi.testclient import TestClient as T; c = T(main.app); print([c.get('/static/app.css', headers={'Host': h}).status_code for h in ('a.example', 'www.a.example', 'x.onrender.com', 'evil.example')], main.Service.__name__ and __import__('app.config').config.CHOICES['crypto_source'])"
+    env = {"PATH": os.environ["PATH"], "RENDER": "true", "APP_DOMAIN": "https://A.example/, www.a.example", "RENDER_EXTERNAL_HOSTNAME": "x.onrender.com", "CRYPTO_SOURCE": "binance-spot", "PYTHONDONTWRITEBYTECODE": "1"}
+    r = subprocess.run([sys.executable, "-W", "ignore", "-c", code], cwd=ROOT / "services/api", env=env, capture_output=True, text=True, timeout=30)
+    assert r.stdout.split("\n")[0] == "[200, 200, 200, 400] binance-spot", r.stderr[-300:]
+
+
 def test_no_login_is_written_in_the_project():
     """An ID or password must come from outside the code."""
     for f in ("render.yaml", ".env.example", "server/install.sh", "services/api/app/login.py"):
