@@ -28,6 +28,14 @@ These values live only in Render's private settings, under **Environment**. Chan
 
 You need about 20 minutes and a server you rent, **in India** if you can.
 
+**Shortcut for a new server:** write your domain in the `DOMAIN` line of `server/prepare.sh` and give that file to your hosting company as the post-install script (Hostinger offers this when a VPS is set up). The server then prepares itself and waits. After that, one command from your own computer installs the app, and the same command updates it later:
+
+```bash
+scp trading-analyst.zip root@YOUR_IP:/root/
+```
+
+The zip needs the ID and password set beforehand (`data/login.txt`), because this way asks no questions. Without that, follow the steps below.
+
 ## 1. Rent a server
 
 Any company works if it offers **Ubuntu 24.04**, **1 GB of memory or more** and **a location in India**. Two examples, with prices from comparison sites in December 2026. Check the current price before you pay.

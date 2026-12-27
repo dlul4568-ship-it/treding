@@ -23,6 +23,9 @@ command -v curl > /dev/null || { apt-get update -qq && apt-get install -y -qq cu
 if [ -f "$SETTINGS" ]; then
   DOMAIN=$(sed -n 's/^APP_DOMAIN=//p' "$SETTINGS")
   say "Updating the app at https://$DOMAIN"
+elif [ -n "${APP_DOMAIN:-}" ]; then
+  DOMAIN=$APP_DOMAIN                      # set beforehand, so nothing is asked
+  say "Installing the app for https://$DOMAIN"
 else
   IP=$(curl -4 -fsS --max-time 10 https://api.ipify.org || hostname -I | awk '{print $1}')
   FREE="${IP//./-}.sslip.io"
@@ -104,6 +107,9 @@ $DOMAIN {
 	reverse_proxy 127.0.0.1:8000
 }
 EOF
+if [[ "$DOMAIN" =~ ^[a-z0-9-]+\.[a-z]+$ ]]; then       # a bare domain: send www visitors to it
+  printf 'www.%s {\n\tredir https://%s{uri} permanent\n}\n' "$DOMAIN" "$DOMAIN" >> /etc/caddy/Caddyfile
+fi
 
 # ---- firewall: only the way you log in to the server, and the website ----
 for port in $(sshd -T 2>/dev/null | awk '/^port /{print $2}' | sort -u) 22; do ufw allow "$port/tcp" > /dev/null; done
