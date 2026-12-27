@@ -1,0 +1,314 @@
+{
+ "symbols": [
+  "BTC",
+  "ETH",
+  "SOL"
+ ],
+ "source": "Binance spot",
+ "after": 12,
+ "cost": 0.14,
+ "rules_version": "1.0.0",
+ "made": "2026-12-27",
+ "tf": {
+  "5m": {
+   "from": 1788017100.0,
+   "to": 1798384800.0,
+   "usual_up": 49.8,
+   "leans": {
+    "buy slight": {
+     "n": 3280,
+     "right": 49.7,
+     "move": -0.008,
+     "give": 0.022
+    },
+    "buy clear": {
+     "n": 4399,
+     "right": 47.4,
+     "move": -0.011,
+     "give": 0.017
+    },
+    "buy strong": {
+     "n": 3629,
+     "right": 46.6,
+     "move": -0.019,
+     "give": 0.019
+    },
+    "sell slight": {
+     "n": 3211,
+     "right": 50.6,
+     "move": 0.026,
+     "give": 0.023
+    },
+    "sell clear": {
+     "n": 4458,
+     "right": 48.8,
+     "move": 0.011,
+     "give": 0.019
+    },
+    "sell strong": {
+     "n": 3999,
+     "right": 47.8,
+     "move": 0.014,
+     "give": 0.022
+    }
+   },
+   "looser": {
+    "today": {
+     "trades": 8,
+     "average_r": -0.771,
+     "won": 12
+    },
+    "score50": {
+     "trades": 18,
+     "average_r": -0.586,
+     "won": 17
+    },
+    "anylean": {
+     "trades": 102,
+     "average_r": -0.03,
+     "won": 36
+    }
+   }
+  },
+  "15m": {
+   "from": 1766849400.0,
+   "to": 1798384500.0,
+   "usual_up": 50.0,
+   "leans": {
+    "buy slight": {
+     "n": 3394,
+     "right": 48.0,
+     "move": -0.033,
+     "give": 0.033
+    },
+    "buy clear": {
+     "n": 4354,
+     "right": 47.7,
+     "move": -0.013,
+     "give": 0.03
+    },
+    "buy strong": {
+     "n": 3559,
+     "right": 47.2,
+     "move": -0.015,
+     "give": 0.033
+    },
+    "sell slight": {
+     "n": 3395,
+     "right": 48.4,
+     "move": 0.024,
+     "give": 0.034
+    },
+    "sell clear": {
+     "n": 4636,
+     "right": 47.8,
+     "move": 0.011,
+     "give": 0.032
+    },
+    "sell strong": {
+     "n": 4021,
+     "right": 47.0,
+     "move": -0.003,
+     "give": 0.036
+    }
+   },
+   "looser": {
+    "today": {
+     "trades": 27,
+     "average_r": -0.275,
+     "won": 26
+    },
+    "score50": {
+     "trades": 84,
+     "average_r": -0.308,
+     "won": 29
+    },
+    "anylean": {
+     "trades": 548,
+     "average_r": -0.108,
+     "won": 34
+    }
+   }
+  },
+  "1h": {
+   "from": 1703779200.0,
+   "to": 1798383600.0,
+   "usual_up": 50.5,
+   "leans": {
+    "buy slight": {
+     "n": 2571,
+     "right": 48.9,
+     "move": -0.007,
+     "give": 0.09
+    },
+    "buy clear": {
+     "n": 3433,
+     "right": 50.2,
+     "move": 0.055,
+     "give": 0.078
+    },
+    "buy strong": {
+     "n": 2886,
+     "right": 48.5,
+     "move": 0.009,
+     "give": 0.083
+    },
+    "sell slight": {
+     "n": 2473,
+     "right": 48.4,
+     "move": -0.01,
+     "give": 0.093
+    },
+    "sell clear": {
+     "n": 3299,
+     "right": 47.7,
+     "move": -0.014,
+     "give": 0.084
+    },
+    "sell strong": {
+     "n": 2799,
+     "right": 46.8,
+     "move": -0.086,
+     "give": 0.102
+    }
+   },
+   "looser": {
+    "today": {
+     "trades": 84,
+     "average_r": -0.161,
+     "won": 32
+    },
+    "score50": {
+     "trades": 279,
+     "average_r": -0.091,
+     "won": 35
+    },
+    "anylean": {
+     "trades": 2401,
+     "average_r": -0.172,
+     "won": 32
+    }
+   }
+  },
+  "4h": {
+   "from": 1609171200.0,
+   "to": 1798372800.0,
+   "usual_up": 50.6,
+   "leans": {
+    "buy slight": {
+     "n": 1360,
+     "right": 49.6,
+     "move": 0.048,
+     "give": 0.304
+    },
+    "buy clear": {
+     "n": 1714,
+     "right": 49.9,
+     "move": 0.339,
+     "give": 0.274
+    },
+    "buy strong": {
+     "n": 1350,
+     "right": 48.7,
+     "move": 0.259,
+     "give": 0.329
+    },
+    "sell slight": {
+     "n": 1364,
+     "right": 47.9,
+     "move": -0.372,
+     "give": 0.317
+    },
+    "sell clear": {
+     "n": 1738,
+     "right": 49.5,
+     "move": -0.191,
+     "give": 0.284
+    },
+    "sell strong": {
+     "n": 1369,
+     "right": 48.2,
+     "move": -0.082,
+     "give": 0.313
+    }
+   },
+   "looser": {
+    "today": {
+     "trades": 27,
+     "average_r": 0.106,
+     "won": 37
+    },
+    "score50": {
+     "trades": 155,
+     "average_r": -0.169,
+     "won": 31
+    },
+    "anylean": {
+     "trades": 2138,
+     "average_r": -0.133,
+     "won": 31
+    }
+   }
+  },
+  "1D": {
+   "from": 1609200000.0,
+   "to": 1798329600.0,
+   "usual_up": 47.6,
+   "leans": {
+    "buy slight": {
+     "n": 182,
+     "right": 40.1,
+     "move": -1.03,
+     "give": 2.004
+    },
+    "buy clear": {
+     "n": 247,
+     "right": 50.6,
+     "move": 1.716,
+     "give": 1.836
+    },
+    "buy strong": {
+     "n": 217,
+     "right": 48.4,
+     "move": 0.278,
+     "give": 1.705
+    },
+    "sell slight": {
+     "n": 178,
+     "right": 54.5,
+     "move": 0.881,
+     "give": 1.891
+    },
+    "sell clear": {
+     "n": 228,
+     "right": 50.4,
+     "move": -0.941,
+     "give": 1.835
+    },
+    "sell strong": {
+     "n": 199,
+     "right": 49.2,
+     "move": 0.01,
+     "give": 1.904
+    }
+   },
+   "looser": {
+    "today": {
+     "trades": 0,
+     "average_r": null,
+     "won": null
+    },
+    "score50": {
+     "trades": 0,
+     "average_r": null,
+     "won": null
+    },
+    "anylean": {
+     "trades": 232,
+     "average_r": -0.119,
+     "won": 30
+    }
+   }
+  }
+ }
+}

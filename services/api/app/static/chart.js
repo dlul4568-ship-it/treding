@@ -1,6 +1,6 @@
 /* The chart screen: candles, indicators, automatic zones, your drawings, and the panel beside it. */
 import * as LWC from "/static/vendor/lightweight-charts.mjs";
-import { DEFAULT_TF, change, $, fill, el, load, send, keep, status, color, price, fmt, pct, rText, when, trend, call, badge, tile, note, muted, box, button, link, field, select, toast, busy, problem, mark, money, chips, pull, SETUPS, MARKETS, NA } from "/static/core.js";
+import { outcome, DEFAULT_TF, change, $, fill, el, load, send, keep, status, color, price, fmt, pct, rText, when, trend, call, badge, tile, note, muted, box, button, link, field, select, toast, busy, problem, mark, money, chips, pull, SETUPS, MARKETS, NA } from "/static/core.js";
 
 const LAYERS = [["pattern", "Chart pattern", "The shape price is making, such as a triangle or a double top."], ["zones", "Support and resistance", "Areas where price turned more than once."], ["blocks", "Order blocks", "The last opposite candle before a strong break."], ["gaps", "Fair value gaps", "Gaps left by a fast move."],
   ["liquidity", "Liquidity levels", "Past highs and lows where stops probably sit."], ["sweeps", "Liquidity sweeps", "Price poked past a level and closed back."], ["events", "Structure breaks", "BOS: the trend goes on. CHoCH: a possible turn."],
@@ -199,8 +199,8 @@ export async function show(place, [market, symbol, tf, extra]) {
   function signal() {
     const a = s.a, d = a.decision, p = d.plan, live = a.signals.filter((x) => !x.done), good = d.parts.filter((x) => x[2] && x[1] / x[2] >= 0.6), bad = d.parts.filter((x) => !x[2] || x[1] / x[2] <= 0.3), no = d.decision === "NO TRADE", w = d.side === 1 ? "buy" : "sell";
     const sim = d.similar || a.similar, facts = (list) => el("ul", {}, list.map((x) => el("li", {}, el("b", {}, `${x[0]}: `), x[3], ".")));
-    const out = [verdict(d, el("div", { className: "hero" }, call(d.decision)), pull(d.scores.buy, d.scores.sell, st.params.find((x) => x.name === "gate.min_score").value), muted("These scores count agreeing conditions. They are NOT a probability of winning. ", link("Learn the words", "#/learn/score", "")), muted(`Decided when the candle closed at ${when(d.time)}. Data: ${a.label}, ${a.source}.`),
-      no ? [el("ul", { className: "fails" }, d.fails.map(([t, x]) => el("li", {}, el("b", {}, `${t}. `), x)))] : [
+    const out = [verdict(d, el("div", { className: "hero" }, outcome(d)), no && el("p", { className: "shape" }, d.lean.kind && el("span", { className: "chip" }, `${d.lean.kind} lean`), el("span", { className: "chip" }, "Not a signal")), pull(d.scores.buy, d.scores.sell, st.params.find((x) => x.name === "gate.min_score").value), muted("These scores count agreeing conditions. They are NOT a probability of winning. ", link("Learn the words", "#/learn/score", "")), muted(`Decided when the candle closed at ${when(d.time)}. Data: ${a.label}, ${a.source}.`),
+      no ? [before(d), el("details", {}, el("summary", {}, `Why the rules say NO TRADE (${d.fails.length})`), el("ul", { className: "fails" }, d.fails.map(([t, x]) => el("li", {}, el("b", {}, `${t}. `), x))))] : [
         el("div", { className: "levels" }, ["Setup", SETUPS[d.setup], "Entry zone", `${price(Math.min(p.entry, p.entry_far))} to ${price(Math.max(p.entry, p.entry_far))}`, "Stop loss", price(p.stop), "Target 1", `${price(p.t1)} (${p.rr.toFixed(1)}R)`, "Target 2", `${price(p.t2)} (${p.rr2.toFixed(1)}R)`, "Reward to risk", `${p.rr.toFixed(2)} to 1, or ${p.rr_net.toFixed(2)} after costs`].map((x) => el("span", {}, x))),
         el("h3", {}, "This idea is wrong if"), el("p", {}, `A candle closes ${d.side === 1 ? "below" : "above"} ${price(p.stop)}, or structure turns ${d.side === 1 ? "down" : "up"}, before entry. The entry stays valid for 3 candles.`),
         el("div", { className: "actions" }, button("Work out size", () => { tab = "Risk"; for (const b of tabs.children) b.setAttribute("aria-selected", String(b.textContent === tab)); panel(); }, { className: "main" }))])];
@@ -223,7 +223,18 @@ export async function show(place, [market, symbol, tf, extra]) {
         : p.state === "forming" ? `Its upper line is at ${price(p.above)} and its lower line at ${price(p.below)}.` : `A candle closed ${p.state === "broke up" ? `above the upper line at ${price(p.above)}` : `below the lower line at ${price(p.below)}`}.`),
       muted("The name can change with the next candle. It is not part of the score, and this app has not tested whether these patterns make money. ", learn(p.lesson)));
   }
-  const verdict = (d, ...rest) => el("section", { className: `call ${d.decision === "BUY" ? "up" : d.decision === "SELL" ? "down" : ""}` }, ...rest);
+  /* What followed the same lean on past prices. */
+  function before(d) {
+    const p = d.lean.past, side = d.lean.side === 1 ? "buy" : "sell";
+    if (!d.lean.side) return el("p", {}, "Buy and sell score almost the same, so there is no lean.");
+    if (!p) return el("div", { className: "past" }, el("h3", {}, "What happened before"), el("p", {}, `Past ${side} leans have not been measured for ${market === "crypto" ? tf : "this market"} yet.`));
+    const toss = p.right >= 47 && p.right <= 53;
+    return el("div", { className: "past" }, el("h3", {}, "What happened before"), el("p", {}, `After a ${d.lean.kind} ${side} lean on ${tf}, price was ${d.lean.side === 1 ? "higher" : "lower"} ${p.after} candles later in `, el("b", {}, `${p.right}% of ${fmt(p.n)} cases`), toss ? ". That is about a coin toss." : "."),
+      el("div", { className: "odds", role: "img", "aria-label": `Right in ${p.right} percent` }, el("i", { style: `width:${p.right}%` }), el("b", {})),
+      el("p", {}, el("b", {}, p.helped ? "It helped in the past. " : "It gave no advantage in the past. "), `Price moved ${p.move > 0 ? "+" : p.move < 0 ? "−" : ""}${Math.abs(p.move).toFixed(2)}% that way on average, and costs take about ${p.cost.toFixed(2)}%.`),
+      muted(`Measured on ${p.symbols.join(", ")} (${p.source}), ${when(p.from, { month: "short", year: "numeric" })} to ${when(p.to, { month: "short", year: "numeric" })}, with the default rules. `, link("Why not more signals?", "#/learn/more-signals", "")));
+  }
+  const verdict = (d, ...rest) => el("section", { className: `call ${d.decision === "BUY" ? "up" : d.decision === "SELL" ? "down" : d.lean.side === 1 ? "up" : d.lean.side === -1 ? "down" : ""}` }, ...rest);
   function explain() {
     const place2 = el("div", {}, busy("Writing the explanation…"));
     load(`/api/insight?${q}`).then((x) => {

@@ -42,6 +42,9 @@ def facts_from(a: dict) -> dict:
         f["funding"] = f"{a['funding'] * 100:.4f}%"
     if a.get("oi"):
         f["open_interest"] = a["oi"]["text"]
+    lean = d.get("lean") or {}
+    if lean.get("side"):
+        f["lean"] = f"The scores lean to {'buy' if lean['side'] == 1 else 'sell'} ({lean['kind']})." + (f" On past prices such a lean was right {lean['past']['right']}% of the time." if lean.get("past") else "")
     return f
 
 
@@ -57,6 +60,8 @@ def by_rules(f: dict) -> dict:
         "bearish_case": f"The sell score is {f['sell_score']} of 100. Sellers want to see " + (f"a close below {down[0].split(' to ')[0]}." if down else "price keep closing lower."),
         "risks": [f"RSI is {f['rsi']} and candles are {f['candle_size']}."],
     }
+    if "lean" in f:
+        out["risks"].insert(0, f"{f['lean']}")
     if f["result"] == "NO TRADE":
         out["risks"].insert(0, "The rules say NO TRADE. " + " ".join(f["failed_checks"][:3]))
     else:

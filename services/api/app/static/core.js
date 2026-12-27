@@ -53,6 +53,9 @@ export const trend = (t) => { const [text, cls] = TREND[t] || ["? unknown", ""];
 export const SETUPS = { sweep: "Sweep reversal", retest: "Break and retest", pullback: "Trend pullback" };
 export const MARKETS = { crypto: "Crypto", india: "India", us: "US" };
 export const call = (d) => (d === "BUY" ? el("span", { className: "mark up" }, "▲ BUY") : d === "SELL" ? el("span", { className: "mark down" }, "▼ SELL") : el("span", { className: "mark quiet" }, "■ NO TRADE"));
+/* The side with the higher score. It is shown when the strict rules give no signal. */
+export const lean = (x) => (!x?.side ? el("span", { className: "mark quiet" }, "■ No lean") : el("span", { className: `mark ${x.side === 1 ? "up" : "down"}` }, x.side === 1 ? "▲ Leans BUY" : "▼ Leans SELL"));
+export const outcome = (d) => (d.decision === "NO TRADE" ? lean(d.lean) : call(d.decision));
 export const badge = (label, why) => el("span", { className: "label" + (label === "LIVE" ? "" : " warn"), title: why || "" }, label);
 
 export const tile = (name, value, more) => el("div", { className: "tile" }, el("span", { className: "muted" }, name), el("strong", {}, value), more && el("span", { className: "muted" }, more));

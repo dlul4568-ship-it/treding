@@ -11,6 +11,7 @@ from .config import DEFAULTS, HIGHER, RULES, TIMEFRAMES, key
 from . import patterns
 from .engine import C, H, L, SETUP_NAMES, T, X, Engine, Trade, trend_at, trend_line
 from .feed import Feed
+from .lean import lean
 from .sources import SourceError
 from .store import DONE, Store
 
@@ -147,6 +148,7 @@ class Service:
         elif market != "crypto" and not demo and step < 86400 and not hours.state(market, now)["open"]:
             out.append(("Session edges", "The market is closed."))
         d = e.decide(kept["levels"], cost, kept["crowd"], out)
+        d["lean"] = lean(d["scores"], market, tf)
         if d["setup"] and not demo and d["decision"] != "NO TRADE":
             mine = self.signal_name(a.name, market, symbol, tf, d)
             if any(s["side"] == d["side"] and s["name"] != mine for s in self.open_signals(market, symbol, tf)):
@@ -221,7 +223,7 @@ class Service:
                     continue
                 d = a["decision"]
                 self.latest[k] = {"market": market, "symbol": symbol, "tf": tf, "price": a["price"], "label": a["label"], "source": a["source"], "time": d["time"], "decision": d["decision"], "side": d["side"], "setup": d["setup"],
-                                  "score": d["score"], "scores": d["scores"], "trends": a["trends"], "why": d["fails"][0] if d["fails"] else None, "plan": d["plan"], "checked": self.feed.web.now(), "funding": a["funding"] is not None,
+                                  "score": d["score"], "scores": d["scores"], "lean": {k: d["lean"][k] for k in ("side", "kind")}, "trends": a["trends"], "why": d["fails"][0] if d["fails"] else None, "plan": d["plan"], "checked": self.feed.web.now(), "funding": a["funding"] is not None,
                                   "was": self._was(a["candles"], now), "spark": [c[C] for c in a["candles"][-40:]]}
                 await self.log(a)
         await self.follow()

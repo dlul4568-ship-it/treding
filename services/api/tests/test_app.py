@@ -535,3 +535,31 @@ def test_a_source_that_changes_in_the_middle_is_never_mixed(tmp_path):
         return a["source"], spot.name, len(asked)
     source, spot, asked = asyncio.run(go())
     assert source == spot and asked == 2
+
+
+# ---- the lean ----
+
+def test_the_lean_is_the_better_side_with_its_measured_past():
+    from app.lean import PAST, lean
+    x = lean({"buy": 51, "sell": 28}, "crypto", "15m")
+    row = PAST["tf"]["15m"]
+    assert (x["side"], x["kind"]) == (1, "clear") and x["past"]["right"] == row["leans"]["buy clear"]["right"] and x["past"]["n"] > 1000
+    assert lean({"buy": 20, "sell": 60}, "crypto", "1h")["side"] == -1 and lean({"buy": 20, "sell": 60}, "crypto", "1h")["past"]["usual"] == round(100 - PAST["tf"]["1h"]["usual_up"], 1)
+    assert lean({"buy": 40, "sell": 41}, "crypto", "1h") == {"side": 0, "kind": None, "past": None}
+    assert lean({"buy": 60, "sell": 20}, "india", "1h")["past"] is None                      # never borrowed from another market
+    for tf, r in PAST["tf"].items():                                                        # "it helped" needs even the low end to beat the costs
+        for name, c in r["leans"].items():
+            side, kind = name.split()
+            lead = {"slight": 5, "clear": 15, "strong": 40}[kind]
+            got = lean({"buy": 50 + lead * (side == "buy"), "sell": 50 + lead * (side == "sell")}, "crypto", tf)["past"]
+            assert got["helped"] == (c["move"] - c["give"] > PAST["cost"] and c["right"] > 50)
+
+
+def test_a_lean_is_never_logged_as_a_signal(tmp_path):
+    async def go():
+        s = service(tmp_path)
+        a = await s.analyse("crypto", "BTCUSDT", "4h")
+        a["decision"] |= {"decision": "NO TRADE", "lean": {"side": 1, "kind": "strong", "past": None}, "time": time.time() - 30}
+        await s.log(a)
+        return s.store.signals(10)
+    assert asyncio.run(go()) == []

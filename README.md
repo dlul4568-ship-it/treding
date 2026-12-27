@@ -77,7 +77,8 @@ Paste each key after its `=` sign, save, and refresh the page. No restart is nee
 ### What the result means
 
 - **BUY or SELL** appears only when a setup happens on a closed candle and every check passes.
-- **NO TRADE** is the usual answer. The panel lists the reasons.
+- **Leans BUY or SELL** is the side with the higher score when there is no signal. Under it you see how often the same lean was right on past prices: about half the time, like a coin toss.
+- **NO TRADE** is the usual answer of the strict rules. The panel lists the reasons. Looser rules gave more signals and lost money on past prices (`docs/3-signal-rules.md`, section 15).
 - **The score counts agreeing conditions. It is not a chance of winning.**
 - **LIVE** means refreshed every second for crypto and every 3 seconds for India, **DELAYED** shows how old, **STALE** means do not trust it, **CLOSED** means the market is shut and **DEMO** means made-up prices.
 

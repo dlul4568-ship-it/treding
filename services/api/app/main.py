@@ -12,6 +12,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from . import hours, insight, login
 from .config import DEFAULTS, LIMITS, TIMEFRAMES, VERSION, key
+from .lean import looser
 from .service import KEYS, Service
 from .sources import INDIA, SourceError
 
@@ -137,7 +138,7 @@ def check(market: str, symbol: str, tf: str = "1h"):
 async def status(request: Request):
     s, now = service(request), time.time()
     c = s.choices()
-    return {"version": VERSION, "hosted": login.ONLINE, "platform": login.PLATFORM, "user": login.user() if login.ONLINE else "", "choices": {k: v for k, v in c.items() if not k.startswith("_")}, "timeframes": [t for t in TIMEFRAMES if t != "1W"], "rules": s.rules_id(), "forgot": not s.store.rows("SELECT 1 FROM settings WHERE name NOT LIKE '!_%' ESCAPE '!' LIMIT 1"), "problem": s.problem, "crypto_note": s.feed.note, "spot_instead": bool(s.feed.gone_spot), "help": any(t > time.time() for t in s.feed.web.paused.values()), "india": list(INDIA),
+    return {"version": VERSION, "hosted": login.ONLINE, "platform": login.PLATFORM, "user": login.user() if login.ONLINE else "", "choices": {k: v for k, v in c.items() if not k.startswith("_")}, "timeframes": [t for t in TIMEFRAMES if t != "1W"], "rules": s.rules_id(), "forgot": not s.store.rows("SELECT 1 FROM settings WHERE name NOT LIKE '!_%' ESCAPE '!' LIMIT 1"), "problem": s.problem, "crypto_note": s.feed.note, "looser": looser(), "spot_instead": bool(s.feed.gone_spot), "help": any(t > time.time() for t in s.feed.web.paused.values()), "india": list(INDIA),
             "markets": {m: {**{k: v for k, v in hours.state(m, now).items() if k != "session"}, "ready": s.ready(m), "source": s.feed.adapter(m).name, "needs": KEYS.get(m, ()), "calendar_ok": hours.known_year(m, now)} for m in hours.NAMES},
             "keys": {n: bool(key(n)) for n in ("UPSTOX_TOKEN", "ALPACA_KEY", "TELEGRAM_BOT_TOKEN", "ANTHROPIC_API_KEY")},
             "params": [{"name": k, "value": s.params()[k], "default": DEFAULTS[k], "min": LIMITS[k][0], "max": LIMITS[k][1], "label": LIMITS[k][2]} for k in DEFAULTS],

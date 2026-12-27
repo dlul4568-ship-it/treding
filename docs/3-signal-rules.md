@@ -254,3 +254,31 @@ Tops are written out. Bottoms are the mirror image. The first match in this orde
 - **Confirmed** (tops, bottoms, head and shoulders): a close `pattern.break_atr` = 0.25 ATR past the middle point or neckline. **Broke up, broke down** (the others): a close that far past a line. Otherwise it is **forming**.
 - **No clear pattern:** none of these fit, the shape began more than `pattern.max_age` = 200 candles ago, or price has already moved the pattern's full height away.
 - On BTC, ETH and SOL (15m, 1h, 4h, about 1,500 candles each up to 27 December 2026) a name was shown about three quarters of the time.
+
+## 15. The lean, and why there are not more signals
+
+When the rules say NO TRADE, the app shows which side scores higher: a **lean**. A lead of 3 to 10 points is slight, 10 to 25 clear, more is strong. It is not a signal and is never logged as one.
+
+`tools/lean_history.py` measured what followed on past prices of BTC, ETH and SOL (Binance spot, made 2026-12-27): was the lean right 12 candles later? Results are in `config/lean.json`, and the chart shows the matching row.
+
+| Timeframe | Clear buy | Strong buy | Clear sell | Strong sell |
+|---|---|---|---|---|
+| 5m | 47.4% of 4,399 | 46.6% of 3,629 | 48.8% of 4,458 | 47.8% of 3,999 |
+| 15m | 47.7% of 4,354 | 47.2% of 3,559 | 47.8% of 4,636 | 47.0% of 4,021 |
+| 1h | 50.2% of 3,433 | 48.5% of 2,886 | 47.7% of 3,299 | 46.8% of 2,799 |
+| 4h | 49.9% of 1,714 | 48.7% of 1,350 | 49.5% of 1,738 | 48.2% of 1,369 |
+| 1D | 50.6% of 247 | 48.4% of 217 | 50.4% of 228 | 49.2% of 199 |
+
+**That is a coin toss.** No lean beat the costs of 0.14% even at the low end of its range.
+
+Looser rules give more signals, and lost money. Average result of each trade, costs included:
+
+| Timeframe | Today's rules | Score 50 is enough | Every lean of 50 or more, no setup needed |
+|---|---|---|---|
+| 5m | 8 trades, −0.77R | 18 trades, −0.59R | 102 trades, −0.03R |
+| 15m | 27 trades, −0.28R | 84 trades, −0.31R | 548 trades, −0.11R |
+| 1h | 84 trades, −0.16R | 279 trades, −0.09R | 2,401 trades, −0.17R |
+| 4h | 27 trades, +0.11R | 155 trades, −0.17R | 2,138 trades, −0.13R |
+| 1D | no trades | no trades | 232 trades, −0.12R |
+
+So the strict rules stay, and the lean is shown with its past results beside it.
