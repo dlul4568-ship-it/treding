@@ -172,3 +172,12 @@ def test_claude_gets_only_the_words_and_the_rules(monkeypatch):
     answer["stop"] = 500                                                  # outside the form: refused, not bent into shape
     with pytest.raises(ValueError):
         asyncio.run(insight.plan_from_words("buy when RSI turns up in an up trend"))
+
+
+def test_a_refusal_is_explained_without_the_key(monkeypatch):
+    e = types.SimpleNamespace(body={"error": {"message": "This key sk-ant-usr-abc123 needs a workspace."}})
+    assert insight.reason(e) == "This key (key) needs a workspace." and insight.reason(types.SimpleNamespace(body=None)) == ""
+    monkeypatch.setattr(insight, "key", lambda n: {"ANTHROPIC_API_KEY": "k", "ANTHROPIC_WORKSPACE_ID": "wrkspc_1"}.get(n, ""))
+    assert insight.account(5)["default_headers"] == {"anthropic-workspace-id": "wrkspc_1"}
+    monkeypatch.setattr(insight, "key", lambda n: {"ANTHROPIC_API_KEY": "k"}.get(n, ""))
+    assert "default_headers" not in insight.account(5)
