@@ -67,6 +67,8 @@ class Service:
                     oi = await self.feed.open_interest(market, symbol, demo)
                 except SourceError:
                     pass                                    # shown as "not available"
+            if self.feed.adapter(market, demo) is not a:         # the source changed on the way: never mix two sources in one chart
+                return await self.analyse(market, symbol, tf, demo)
             kept = await asyncio.to_thread(self._study, market, symbol, tf, closed, higher, funding, oi, a, params, cost)
             kept["memo"] = memo
             self.memory[memo[:4]] = kept
@@ -206,7 +208,7 @@ class Service:
                 old, k = self.latest.get((market, symbol, tf)), (market, symbol, tf)
                 if old and old.get("error") and now - old["checked"] < 60:
                     continue
-                if old and not old.get("error"):
+                if old and not old.get("error") and old["source"] == self.feed.adapter(market).name:
                     wait = old["time"] + TIMEFRAMES[tf] + self.feed.adapter(market).delay + 3
                     if now < wait or (now - old["checked"] < (30 if hours.state(market, now)["open"] else 900)):
                         continue
@@ -329,6 +331,8 @@ class Service:
                 higher.append(await self.feed.history(market, symbol, h, days + 150 * TIMEFRAMES[h] / 86400 * (1 if market == "crypto" else 6 if h in ("1h", "4h", "15m") else 1.5)) if h else None)
             funding = await self.feed.funding(market, symbol, days) if market == "crypto" else []
             job["text"] = f"Testing {len(candles):,} candles…"
+            if self.feed.adapter(market).name != name.split("|")[0]:
+                raise SourceError("changed", "The price source changed during the test. Please run it again.")
             r = await asyncio.to_thread(backtest.report, market, symbol, tf, candles, higher, p, picks["cost"][market], funding, self.feed.adapter(market).has_volume(symbol), RULES["walk_forward_days"][tf])
             looks = len(self.store.rows("SELECT 1 FROM runs WHERE name=?", name)) + 1
             r |= {"source": self.feed.adapter(market).name, "rules": self.rules_id(), "looks": looks, "at": time.time()}

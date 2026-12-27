@@ -69,6 +69,8 @@ class Web:
                 continue
             break
         self._check_clock(r)
+        if r.status_code == 418:
+            raise SourceError("banned", f"{who} has paused this server's address, because too many requests come from it.")
         if r.status_code == 451 or (r.status_code == 403 and "binance" in url):
             raise SourceError("blocked", f"{who} does not serve this location (HTTP {r.status_code}).")
         if r.status_code in (401, 403):

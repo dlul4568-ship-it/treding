@@ -476,5 +476,32 @@ def test_binance_futures_first_and_spot_only_where_it_is_refused():
         await f.settle()
         return f.crypto_source, bool(f.note)
     assert asyncio.run(go("")) == ("binance", False)
-    assert asyncio.run(go("blocked")) == ("binance-spot", True)
+    assert asyncio.run(go("blocked")) == asyncio.run(go("banned")) == ("binance-spot", True)
     assert asyncio.run(go("unreachable")) == ("binance", False)           # a short network problem changes nothing
+
+
+def test_a_ban_in_the_middle_switches_once_and_never_mixes_sources(tmp_path):
+    async def go():
+        s = service(tmp_path)
+        futures, asked = s.feed.crypto["binance"], []
+        real = futures.candles
+
+        async def candles(symbol, tf, start):
+            asked.append(tf)
+            if len(asked) > 1:                                          # the first chart arrives, then the ban starts
+                raise SourceError("banned", "no")
+            return await real(symbol, tf, start)
+        futures.candles, s.feed.crypto["binance-spot"].candles = candles, real
+        a = await s.analyse("crypto", "BTCUSDT", "1h")
+        b = await s.analyse("crypto", "ETHUSDT", "1h")
+        return a, b, asked, s.feed
+    a, b, asked, feed = asyncio.run(go())
+    assert a["source"] == b["source"] == feed.crypto["binance-spot"].name and feed.note
+    assert len(asked) == 2                                              # it stopped asking at once
+
+
+def test_a_ban_is_recognised():
+    web = sources.Web(httpx.MockTransport(lambda r: httpx.Response(418, json={"code": -1003, "msg": "banned until 1"})))
+    with pytest.raises(SourceError) as e:
+        asyncio.run(sources.Binance(web).candles("BTCUSDT", "1h", time.time() - 9000))
+    assert e.value.code == "banned"

@@ -18,16 +18,32 @@ class Feed:
         self.cache, self.locks, self.extra = {}, {}, {}
 
     async def settle(self):
-        """Binance futures refuses some countries and servers. Its public spot prices are used there, and the app says so."""
+        """Asks Binance futures one question at the start, so a server it does not answer uses spot prices from the first chart."""
         self.note, trouble = "", ""
         if self.crypto_source == "binance":
             try:
                 await asyncio.wait_for(self.crypto["binance"].prices(["BTCUSDT"]), 12)
             except (SourceError, TimeoutError) as e:
-                trouble = f"No answer yet ({getattr(e, 'message', 'timeout')})."
-                if getattr(e, "code", "") == "blocked":
-                    self.crypto_source, self.note = "binance-spot", "Binance futures refuses the place where this app runs, so these are Binance spot prices."
+                trouble = "" if self._give_way(e) else f"No answer yet: {getattr(e, 'message', 'timeout')}"
         print(f"Crypto prices from {self.crypto[self.crypto_source].name}. {self.note or trouble}", flush=True)
+
+    def _give_way(self, e) -> bool:
+        """Binance futures refuses some countries, and pauses addresses that ask too much. On shared hosting other websites can cause that.
+        Asking on makes a pause longer, so the app stops asking until its next start and uses Binance's public spot prices. The screen says so."""
+        why = {"blocked": "Binance futures does not serve the place where this app runs", "banned": "Binance has paused futures prices for this server's address, which other websites share"}.get(getattr(e, "code", ""))
+        if why and self.crypto_source == "binance":
+            self.crypto_source, self.note = "binance-spot", f"{why}. These are Binance spot prices."
+            print(self.note, flush=True)
+            return True
+        return bool(why and self.note)                      # another request already switched
+
+    async def _or_spot(self, market, work):
+        try:
+            return await work()
+        except SourceError as e:
+            if market != "crypto" or not self._give_way(e):
+                raise
+            return await work()
 
     def adapter(self, market, demo=False):
         if demo:
@@ -41,6 +57,9 @@ class Feed:
         return max(0, now // size * size - 2 * size)
 
     async def series(self, market, symbol, tf, demo=False, max_age=None):
+        return await self._or_spot(market, lambda: self._series(market, symbol, tf, demo, max_age))
+
+    async def _series(self, market, symbol, tf, demo=False, max_age=None):
         """(closed candles, forming candle or None, time of last answer)"""
         a, now = self.adapter(market, demo), self.web.now()
         max_age = a.pace * 0.8 if max_age is None else max_age
@@ -62,15 +81,24 @@ class Feed:
             return closed, forming, time.time()
 
     async def history(self, market, symbol, tf, days):
+        return await self._or_spot(market, lambda: self._history(market, symbol, tf, days))
+
+    async def _history(self, market, symbol, tf, days):
         a = self.adapter(market)
         got = await a.candles(symbol, tf, self.web.now() - days * 86400)
         return [c for c in got if c[6] <= self.web.now() - a.delay]
 
     async def funding(self, market, symbol, days, demo=False):
+        return await self._or_spot(market, lambda: self._funding(market, symbol, days, demo))
+
+    async def _funding(self, market, symbol, days, demo=False):
         a = self.adapter(market, demo)
         return await self._keep(("funding", a.name, symbol, days), 600, lambda: a.funding(symbol, time.time() - days * 86400))
 
     async def open_interest(self, market, symbol, demo=False):
+        return await self._or_spot(market, lambda: self._open_interest(market, symbol, demo))
+
+    async def _open_interest(self, market, symbol, demo=False):
         a = self.adapter(market, demo)
         return await self._keep(("oi", a.name, symbol), 300, lambda: a.open_interest(symbol))
 
@@ -104,6 +132,9 @@ class Feed:
         return a.pace if demo or hours.state(market, self.web.now())["open"] else 60
 
     async def prices(self, market, symbols):
+        return await self._or_spot(market, lambda: self._prices(market, symbols))
+
+    async def _prices(self, market, symbols):
         """Newest price of each symbol, for the Home screen: {symbol: price}. One symbol failing does not hide the others."""
         a = self.adapter(market)
         if hasattr(a, "prices"):

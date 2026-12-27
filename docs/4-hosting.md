@@ -112,4 +112,4 @@ Open your address on the phone and sign in. In Chrome choose **Add to Home scree
 | Change the web address | Edit it in `/etc/trading-analyst.env`, then run `bash server/install.sh` again |
 | Switch it off | `systemctl disable --now trading-analyst` |
 
-Binance futures may refuse your server's address. The app then uses Binance's public spot prices and says so on Home, on the chart and in Settings.
+**Binance futures on free hosting:** many websites share one address there, and Binance pauses an address that asks too much (seen on Render on 27 December 2026). The app then stops asking, uses Binance's public spot prices until its next start, and says so on Home, on the chart and in Settings. A server of your own has its own address.
