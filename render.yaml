@@ -1,0 +1,23 @@
+# Lets Render run this app from GitHub: New > Blueprint > choose this repository.
+# Render asks for the four values marked "sync: false" and keeps them private. Never write them in this file.
+services:
+  - type: web
+    name: trading-analyst
+    runtime: python
+    plan: free
+    region: singapore
+    buildCommand: pip install -r services/api/requirements.txt
+    startCommand: cd services/api && python -m app
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: TZ
+        value: Asia/Kolkata
+      - key: APP_USER
+        sync: false
+      - key: APP_PASSWORD
+        sync: false
+      - key: COINSWITCH_API_KEY
+        sync: false
+      - key: COINSWITCH_SECRET_KEY
+        sync: false

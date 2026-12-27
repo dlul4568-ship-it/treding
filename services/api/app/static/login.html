@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b101b">
+<meta name="robots" content="noindex">
+<title>Sign in · Trading Analyst</title>
+<link rel="manifest" href="/static/manifest.webmanifest">
+<link rel="icon" href="/static/icon-192.png">
+<link rel="apple-touch-icon" href="/static/icon-192.png">
+<link rel="stylesheet" href="/static/app.css">
+<script type="module" src="/static/login.js"></script>
+</head>
+<body>
+<main class="door">
+  <form id="form">
+    <div id="logo"></div>
+    <h1>Trading Analyst</h1>
+    <label class="field"><span>ID</span><input id="user" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required autofocus></label>
+    <label class="field"><span>Password</span><input id="password" type="password" autocomplete="current-password" required></label>
+    <button class="main" type="submit">Sign in</button>
+    <p id="problem" class="note" role="alert" hidden></p>
+  </form>
+</main>
+<div id="toasts"></div>
+</body>
+</html>

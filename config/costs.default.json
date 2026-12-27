@@ -1,0 +1,53 @@
+{
+ "note": "Percent of traded value per side unless stated. 'status' says how well each figure is confirmed; nothing marked 'recheck' may be used in a published backtest until confirmed.",
+ "crypto_perp": {
+  "maker_pct": 0.02,
+  "taker_pct": 0.05,
+  "slippage_pct": 0.02,
+  "funding": "actual historical rate at each funding time",
+  "assume": "taker on entry and exit",
+  "status": "recheck",
+  "source": "2026 guides on binance.com agree on 0.02/0.05 for regular users; the official table seen was an older one. Slippage is our assumption."
+ },
+ "in_equity_intraday": {
+  "stt_sell_pct": 0.025,
+  "stamp_buy_pct": 0.003,
+  "sebi_pct": 0.0001,
+  "exchange_pct": null,
+  "gst_on_fees_pct": 18,
+  "brokerage": null,
+  "slippage_pct": 0.03,
+  "status": "recheck",
+  "source": "STT and SEBI fee from Zerodha/NSE pages. Exchange charge and brokerage to be filled from official pages in Phase 6."
+ },
+ "in_equity_delivery": {
+  "stt_buy_pct": 0.1,
+  "stt_sell_pct": 0.1,
+  "stamp_buy_pct": 0.015,
+  "sebi_pct": 0.0001,
+  "exchange_pct": null,
+  "gst_on_fees_pct": 18,
+  "brokerage": null,
+  "slippage_pct": 0.03,
+  "status": "recheck",
+  "source": "as above; sources disagree on delivery stamp duty"
+ },
+ "in_index_futures": {
+  "stt_sell_pct": 0.05,
+  "stamp_buy_pct": 0.002,
+  "sebi_pct": 0.0001,
+  "exchange_pct": null,
+  "gst_on_fees_pct": 18,
+  "brokerage": null,
+  "slippage_pct": 0.02,
+  "status": "recheck",
+  "source": "STT raised from 0.02 to 0.05 on 1 Apr 2026 (NSE table)"
+ },
+ "us_equity": {
+  "commission_pct": 0,
+  "regulatory_fees": null,
+  "slippage_pct": 0.03,
+  "status": "recheck",
+  "source": "SEC and FINRA fees to be filled in Phase 6"
+ }
+}

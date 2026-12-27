@@ -1,0 +1,6 @@
+fastapi>=0.168,<0.169
+uvicorn>=0.58,<0.59
+httpx>=0.29,<0.30
+cryptography>=50,<51
+anthropic>=2.25,<3
+tzdata

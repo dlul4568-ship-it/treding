@@ -1,0 +1,614 @@
+{
+ "rules_version": "1.0.0",
+ "note": "Starting values chosen by reasoning, not fitted to data. Phase 4 tests them. Every value is editable in Settings.",
+ "params": {
+  "atr": {
+   "length": {
+    "value": 14,
+    "min": 5,
+    "max": 50,
+    "label": "Candles used for ATR (average candle size)"
+   }
+  },
+  "swing": {
+   "left": {
+    "value": 3,
+    "min": 1,
+    "max": 10,
+    "label": "Lower candles needed before a swing high"
+   },
+   "right": {
+    "value": 3,
+    "min": 1,
+    "max": 10,
+    "label": "Lower candles needed after a swing high (also the confirmation delay)"
+   }
+  },
+  "trend": {
+   "ema_fast": {
+    "value": 20,
+    "min": 5,
+    "max": 100,
+    "label": "Fast EMA"
+   },
+   "ema_slow": {
+    "value": 50,
+    "min": 10,
+    "max": 300,
+    "label": "Slow EMA"
+   },
+   "slope_lookback": {
+    "value": 10,
+    "min": 3,
+    "max": 50,
+    "label": "Candles used to measure the slow EMA slope"
+   },
+   "slope_min_atr": {
+    "value": 0.1,
+    "min": 0,
+    "max": 1,
+    "label": "Smallest slope that counts, in ATR"
+   }
+  },
+  "structure": {
+   "break_buffer_atr": {
+    "value": 0.0,
+    "min": 0,
+    "max": 0.5,
+    "label": "Extra distance a close must travel past a swing, in ATR"
+   },
+   "max_age": {
+    "value": 100,
+    "min": 20,
+    "max": 300,
+    "label": "Candles until a structure event stops adding score"
+   }
+  },
+  "sr": {
+   "join_atr": {
+    "value": 0.25,
+    "min": 0.05,
+    "max": 1,
+    "label": "How near a new swing must be to join a zone, in ATR"
+   },
+   "seed_half_atr": {
+    "value": 0.1,
+    "min": 0.02,
+    "max": 0.5,
+    "label": "Half-height of a brand new zone, in ATR"
+   },
+   "max_width_atr": {
+    "value": 1.0,
+    "min": 0.3,
+    "max": 3,
+    "label": "Largest zone height, in ATR"
+   },
+   "min_touches": {
+    "value": 2,
+    "min": 2,
+    "max": 5,
+    "label": "Touches needed before a zone is shown"
+   },
+   "break_atr": {
+    "value": 0.25,
+    "min": 0,
+    "max": 1,
+    "label": "Close this far past a zone breaks it, in ATR"
+   },
+   "max_age": {
+    "value": 300,
+    "min": 50,
+    "max": 1000,
+    "label": "Candles without a touch before a zone is retired"
+   },
+   "half_life": {
+    "value": 100,
+    "min": 20,
+    "max": 500,
+    "label": "Candles for the recency part to halve"
+   },
+   "min_strength": {
+    "value": 40,
+    "min": 0,
+    "max": 100,
+    "label": "Weakest zone used in signals"
+   }
+  },
+  "ob": {
+   "lookback": {
+    "value": 20,
+    "min": 5,
+    "max": 50,
+    "label": "How far back to look for the order block candle"
+   },
+   "impulse_atr": {
+    "value": 1.5,
+    "min": 0.5,
+    "max": 5,
+    "label": "Smallest move away from the block, in ATR"
+   },
+   "max_height_atr": {
+    "value": 2.0,
+    "min": 0.5,
+    "max": 5,
+    "label": "Largest block height, in ATR"
+   }
+  },
+  "liq": {
+   "equal_atr": {
+    "value": 0.1,
+    "min": 0.02,
+    "max": 0.5,
+    "label": "How close two swings must be to count as equal, in ATR"
+   },
+   "min_gap": {
+    "value": 5,
+    "min": 2,
+    "max": 50,
+    "label": "Fewest candles between equal swings"
+   },
+   "max_gap": {
+    "value": 100,
+    "min": 20,
+    "max": 500,
+    "label": "Most candles between equal swings"
+   },
+   "major_lookback": {
+    "value": 50,
+    "min": 10,
+    "max": 300,
+    "label": "A level must be the extreme of this many candles to be swept"
+   },
+   "sweep_min_atr": {
+    "value": 0.05,
+    "min": 0,
+    "max": 0.5,
+    "label": "Smallest poke past a level that counts as a sweep, in ATR"
+   },
+   "band_atr": {
+    "value": 0.25,
+    "min": 0.05,
+    "max": 1,
+    "label": "Height of the drawn liquidity band, in ATR"
+   },
+   "sweep_max_age": {
+    "value": 10,
+    "min": 1,
+    "max": 50,
+    "label": "Candles a sweep keeps adding score"
+   }
+  },
+  "fvg": {
+   "min_atr": {
+    "value": 0.25,
+    "min": 0,
+    "max": 2,
+    "label": "Smallest gap kept, in ATR"
+   }
+  },
+  "momentum": {
+   "rsi_length": {
+    "value": 14,
+    "min": 5,
+    "max": 50,
+    "label": "RSI length"
+   },
+   "rsi_rise": {
+    "value": 3,
+    "min": 1,
+    "max": 10,
+    "label": "RSI is compared with this many candles ago"
+   },
+   "rsi_cap": {
+    "value": 70,
+    "min": 55,
+    "max": 90,
+    "label": "RSI above this gives no long score (mirror for shorts)"
+   },
+   "macd_fast": {
+    "value": 12,
+    "min": 3,
+    "max": 50,
+    "label": "MACD fast"
+   },
+   "macd_slow": {
+    "value": 26,
+    "min": 5,
+    "max": 100,
+    "label": "MACD slow"
+   },
+   "macd_signal": {
+    "value": 9,
+    "min": 3,
+    "max": 50,
+    "label": "MACD signal"
+   }
+  },
+  "volume": {
+   "length": {
+    "value": 20,
+    "min": 5,
+    "max": 100,
+    "label": "Candles in average volume"
+   },
+   "rvol_low": {
+    "value": 0.8,
+    "min": 0,
+    "max": 2,
+    "label": "Relative volume that scores 0"
+   },
+   "rvol_high": {
+    "value": 1.5,
+    "min": 1,
+    "max": 5,
+    "label": "Relative volume that scores full marks"
+   }
+  },
+  "volatility": {
+   "window": {
+    "value": 200,
+    "min": 50,
+    "max": 1000,
+    "label": "Candles used to rank current ATR"
+   },
+   "inner_low": {
+    "value": 20,
+    "min": 0,
+    "max": 50,
+    "label": "Full marks from this percentile"
+   },
+   "inner_high": {
+    "value": 80,
+    "min": 50,
+    "max": 100,
+    "label": "Full marks up to this percentile"
+   },
+   "outer_low": {
+    "value": 10,
+    "min": 0,
+    "max": 50,
+    "label": "Half marks from this percentile"
+   },
+   "outer_high": {
+    "value": 90,
+    "min": 50,
+    "max": 100,
+    "label": "Half marks up to this percentile"
+   }
+  },
+  "weights": {
+   "trend": {
+    "value": 20,
+    "min": 0,
+    "max": 100,
+    "label": "Trend"
+   },
+   "structure": {
+    "value": 20,
+    "min": 0,
+    "max": 100,
+    "label": "Structure"
+   },
+   "zones": {
+    "value": 20,
+    "min": 0,
+    "max": 100,
+    "label": "Zones"
+   },
+   "liquidity": {
+    "value": 15,
+    "min": 0,
+    "max": 100,
+    "label": "Liquidity"
+   },
+   "volume": {
+    "value": 10,
+    "min": 0,
+    "max": 100,
+    "label": "Volume"
+   },
+   "momentum": {
+    "value": 10,
+    "min": 0,
+    "max": 100,
+    "label": "Momentum"
+   },
+   "volatility": {
+    "value": 5,
+    "min": 0,
+    "max": 100,
+    "label": "Volatility"
+   }
+  },
+  "crypto": {
+   "funding_window_days": {
+    "value": 90,
+    "min": 30,
+    "max": 365,
+    "label": "Days used to rank funding"
+   },
+   "funding_extreme_pct": {
+    "value": 90,
+    "min": 75,
+    "max": 99,
+    "label": "Percentile that counts as crowded"
+   },
+   "funding_penalty": {
+    "value": 5,
+    "min": 0,
+    "max": 20,
+    "label": "Points removed when trading with the crowd"
+   }
+  },
+  "setup": {
+   "retest_max_age": {
+    "value": 20,
+    "min": 3,
+    "max": 100,
+    "label": "Candles after a break in which a retest counts"
+   },
+   "retest_atr": {
+    "value": 0.25,
+    "min": 0.05,
+    "max": 1,
+    "label": "How near the retest must come, in ATR"
+   },
+   "valid_candles": {
+    "value": 3,
+    "min": 1,
+    "max": 10,
+    "label": "Candles the entry stays valid"
+   },
+   "entry_depth_atr": {
+    "value": 0.25,
+    "min": 0.05,
+    "max": 1,
+    "label": "Depth of the entry zone, in ATR"
+   },
+   "stop_buffer_atr": {
+    "value": 0.25,
+    "min": 0,
+    "max": 1,
+    "label": "Space beyond the level for the stop, in ATR"
+   },
+   "stop_min_atr": {
+    "value": 0.5,
+    "min": 0.1,
+    "max": 2,
+    "label": "Smallest stop distance, in ATR"
+   },
+   "stop_max_atr": {
+    "value": 3.0,
+    "min": 1,
+    "max": 10,
+    "label": "Largest stop distance, in ATR"
+   },
+   "far_target_r": {
+    "value": 3.0,
+    "min": 2,
+    "max": 10,
+    "label": "If no level is nearer than this, use the default target"
+   },
+   "default_t1_r": {
+    "value": 2.0,
+    "min": 1,
+    "max": 5,
+    "label": "Default first target, in R"
+   },
+   "t1_share": {
+    "value": 0.5,
+    "min": 0.1,
+    "max": 1,
+    "label": "Share closed at target 1"
+   },
+   "time_stop": {
+    "value": 50,
+    "min": 5,
+    "max": 500,
+    "label": "Close after this many candles"
+   }
+  },
+  "gate": {
+   "min_score": {
+    "value": 65,
+    "min": 50,
+    "max": 95,
+    "label": "Lowest score that can signal"
+   },
+   "min_lead": {
+    "value": 15,
+    "min": 0,
+    "max": 50,
+    "label": "Lead needed over the opposite direction"
+   },
+   "reversal_min_score": {
+    "value": 75,
+    "min": 50,
+    "max": 95,
+    "label": "Lowest score against the highest timeframe trend"
+   },
+   "min_rr": {
+    "value": 1.5,
+    "min": 1,
+    "max": 5,
+    "label": "Lowest reward-to-risk to target 1 before costs"
+   },
+   "min_rr_net": {
+    "value": 1.2,
+    "min": 0.8,
+    "max": 5,
+    "label": "Lowest reward-to-risk to target 1 after costs"
+   },
+   "max_cost_r": {
+    "value": 0.2,
+    "min": 0.05,
+    "max": 0.5,
+    "label": "Highest round-trip cost as a share of the risk"
+   },
+   "max_atr_pct": {
+    "value": 95,
+    "min": 80,
+    "max": 100,
+    "label": "ATR percentile above which nothing signals"
+   },
+   "warmup": {
+    "value": 300,
+    "min": 100,
+    "max": 1000,
+    "label": "Closed candles needed first"
+   },
+   "max_delay_tf": {
+    "value": 0.25,
+    "min": 0.05,
+    "max": 1,
+    "label": "Longest data delay, as a share of the timeframe"
+   },
+   "stale_tf": {
+    "value": 1.5,
+    "min": 1.1,
+    "max": 5,
+    "label": "No new closed candle for this many timeframes means stale"
+   },
+   "open_skip_min": {
+    "value": 15,
+    "min": 0,
+    "max": 60,
+    "label": "Minutes skipped after a stock market opens"
+   },
+   "close_skip_min": {
+    "value": 30,
+    "min": 0,
+    "max": 90,
+    "label": "Minutes skipped before a stock market closes"
+   }
+  },
+  "backtest": {
+   "train_pct": {
+    "value": 60,
+    "min": 40,
+    "max": 80,
+    "label": "Training share"
+   },
+   "validate_pct": {
+    "value": 20,
+    "min": 10,
+    "max": 30,
+    "label": "Validation share"
+   },
+   "test_pct": {
+    "value": 20,
+    "min": 10,
+    "max": 40,
+    "label": "Locked out-of-sample share"
+   },
+   "embargo": {
+    "value": 50,
+    "min": 0,
+    "max": 500,
+    "label": "Candles left out between the parts"
+   },
+   "min_trades_show": {
+    "value": 30,
+    "min": 10,
+    "max": 200,
+    "label": "Fewer similar trades than this shows 'too few to judge'"
+   },
+   "min_trades_edge": {
+    "value": 100,
+    "min": 30,
+    "max": 1000,
+    "label": "Out-of-sample trades needed before an edge can be claimed"
+   },
+   "min_pf": {
+    "value": 1.1,
+    "min": 1,
+    "max": 3,
+    "label": "Profit factor needed for an edge"
+   },
+   "min_windows_pct": {
+    "value": 60,
+    "min": 50,
+    "max": 100,
+    "label": "Share of walk-forward windows that must be profitable"
+   },
+   "max_volume_pct": {
+    "value": 1.0,
+    "min": 0.1,
+    "max": 10,
+    "label": "Largest order as a percent of candle volume"
+   }
+  },
+  "risk": {
+   "risk_pct": {
+    "value": 1.0,
+    "min": 0.1,
+    "max": 5,
+    "label": "Account share risked per trade, in percent"
+   },
+   "daily_loss_pct": {
+    "value": 3.0,
+    "min": 0.5,
+    "max": 20,
+    "label": "Daily loss limit, in percent"
+   },
+   "liq_buffer": {
+    "value": 0.25,
+    "min": 0,
+    "max": 2,
+    "label": "Liquidation must sit at least this share of the stop distance beyond the stop"
+   }
+  }
+ },
+ "higher_timeframes": {
+  "1m": [
+   "5m",
+   "15m"
+  ],
+  "5m": [
+   "15m",
+   "1h"
+  ],
+  "15m": [
+   "1h",
+   "4h"
+  ],
+  "1h": [
+   "4h",
+   "1D"
+  ],
+  "4h": [
+   "1D",
+   "1W"
+  ],
+  "1D": [
+   "1W",
+   null
+  ]
+ },
+ "walk_forward_days": {
+  "1m": [
+   60,
+   15
+  ],
+  "5m": [
+   60,
+   15
+  ],
+  "15m": [
+   180,
+   45
+  ],
+  "1h": [
+   365,
+   90
+  ],
+  "4h": [
+   1095,
+   270
+  ],
+  "1D": [
+   1825,
+   365
+  ]
+ }
+}

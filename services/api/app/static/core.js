@@ -1,0 +1,129 @@
+/* Small helpers shared by every screen. */
+export const APP_NAME = "Trading Analyst";
+export const $ = (id) => document.getElementById(id);
+
+/* Text is always set as text, never as HTML, because some of it comes from outside. */
+export function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) { if (v == null || v === false) continue; k in node && k !== "list" && k !== "form" ? (node[k] = v) : node.setAttribute(k, v === true ? "" : v); }
+  node.append(...children.flat(3).filter((c) => c != null && c !== false));
+  return node;
+}
+/* Replace what a box holds. Parts that do not apply (false, null) are left out instead of being written as words. */
+export const fill = (node, ...children) => node.replaceChildren(...children.flat(3).filter((c) => c != null && c !== false));
+export async function load(url) {
+  let r;
+  try { r = await fetch(url); } catch { throw new Error("The app is not answering. Check that it is still running in your terminal."); }
+  return answer(r);
+}
+/* The only place that sends anything, and only to this app on your own computer. */
+export async function send(path, body = {}) {
+  if (!path.startsWith("/api/")) throw new Error("Not allowed");
+  return answer(await fetch(path, { method: "POST", headers: { "Content-Type": "application/json", "X-App": "1" }, body: JSON.stringify(body) }));
+}
+async function answer(r) {
+  const data = await r.json().catch(() => ({}));
+  if (r.status === 401 && data.code === "sign_in") location.reload();      // the session ended: show the sign-in page
+  if (!r.ok) throw Object.assign(new Error(data.message || (typeof data.detail === "string" ? data.detail : "Something went wrong in the app.")), { code: data.code });
+  return data;
+}
+
+export const NA = "Not available";
+export const fmt = (v, options) => (v == null ? NA : new Intl.NumberFormat("en-IN", options).format(v));
+export const priceDigits = (v) => (v == null || Math.abs(v) >= 1 ? 2 : Math.min(10, 3 - Math.floor(Math.log10(Math.abs(v) || 1))));
+export const price = (v) => fmt(v, { minimumFractionDigits: Math.min(2, priceDigits(v)), maximumFractionDigits: priceDigits(v) });
+export const inr = (v, digits = 2) => fmt(v, { style: "currency", currency: "INR", minimumFractionDigits: 2, maximumFractionDigits: Math.max(2, digits) });
+export const usdt = (v, digits = 2) => (v == null ? NA : fmt(v, { minimumFractionDigits: 2, maximumFractionDigits: Math.max(2, digits) }) + " USDT");
+export const money = { crypto: (v) => usdt(v), india: (v) => inr(v), us: (v) => fmt(v, { style: "currency", currency: "USD" }) };
+export const qty = (v) => fmt(v, { maximumFractionDigits: 8 });
+export const pct = (v) => (v == null ? "" : fmt(Math.abs(v), { maximumFractionDigits: 2 }) + "%");
+export const rText = (v) => (v == null ? NA : `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(2)}R`);
+export const when = (s, o = { dateStyle: "medium", timeStyle: "short" }) => (s ? new Date(s * 1000).toLocaleString(undefined, o) : NA);
+
+/* Direction is a word, an arrow and a colour together. */
+export function result(value, show) {
+  if (value == null) return { text: NA, cls: "" };
+  const shown = show(Math.abs(value));
+  if (!/[1-9]/.test(shown)) return { text: "No change", cls: "" };
+  return value > 0 ? { text: `▲ Profit ${shown}`, cls: "up" } : { text: `▼ Loss ${shown}`, cls: "down" };
+}
+export const mark = (value, show) => { const r = result(value, show); return el("span", { className: `mark ${r.cls}` }, r.text); };
+export const move = (v) => (v == null ? el("span", { className: "muted" }, "no 24h change") : el("span", { className: `mark ${v > 0 ? "up" : v < 0 ? "down" : ""}` }, `${v > 0 ? "▲ up" : v < 0 ? "▼ down" : "unchanged"} ${pct(v)}`));
+export const TREND = { 1: ["▲ up", "up"], 0: ["■ sideways", ""], "-1": ["▼ down", "down"] };
+export const trend = (t) => { const [text, cls] = TREND[t] || ["? unknown", ""]; return el("span", { className: `mark ${cls}` }, text); };
+export const SETUPS = { sweep: "Sweep reversal", retest: "Break and retest", pullback: "Trend pullback" };
+export const MARKETS = { crypto: "Crypto", india: "India", us: "US" };
+export const call = (d) => (d === "BUY" ? el("span", { className: "mark up" }, "▲ BUY") : d === "SELL" ? el("span", { className: "mark down" }, "▼ SELL") : el("span", { className: "mark quiet" }, "■ NO TRADE"));
+export const badge = (label, why) => el("span", { className: "label" + (label === "LIVE" ? "" : " warn"), title: why || "" }, label);
+
+export const tile = (name, value, more) => el("div", { className: "tile" }, el("span", { className: "muted" }, name), el("strong", {}, value), more && el("span", { className: "muted" }, more));
+export const note = (...text) => el("p", { className: "note" }, ...text);
+export const muted = (...text) => el("p", { className: "muted" }, ...text);
+export const box = (title, ...rest) => el("section", {}, title && el("h2", {}, title), ...rest);
+export const button = (text, act, props = {}) => { const b = el("button", { type: "button", ...props }, text); b.onclick = () => guard(b, act); return b; };
+export const link = (text, href, cls = "button") => el("a", { href, className: cls }, text);
+export async function guard(b, act) {
+  b.disabled = true;
+  try { await act(b); } catch (e) { toast(e.message, true); } finally { b.disabled = false; }
+}
+export function field(label, input, hint) { return el("label", { className: "field" }, el("span", {}, label), input, hint && el("small", {}, hint)); }
+export const select = (options, value, act) => { const s = el("select", {}, options.map(([v, t]) => el("option", { value: v, selected: v === value }, t))); if (act) s.onchange = () => act(s.value); return s; };
+export function table(heads, rows, caption) {
+  return el("div", { className: "scroll" }, el("table", {}, caption && el("caption", {}, caption), el("thead", {}, el("tr", {}, heads.map((h) => el("th", { scope: "col" }, h)))),
+    el("tbody", {}, rows.map((r) => el("tr", {}, r.map((c, i) => el(i ? "td" : "th", i ? {} : { scope: "row" }, c)))))));
+}
+export function toast(text, bad = false, href) {
+  const t = el("div", { className: "toast" + (bad ? " bad" : ""), role: bad ? "alert" : "status" }, href ? link(text, href, "") : text);
+  $("toasts").append(t);
+  while ($("toasts").children.length > 3) $("toasts").firstChild.remove();
+  setTimeout(() => t.remove(), bad ? 9000 : 6000);
+}
+export const busy = (text) => el("p", { className: "muted loading" }, text);
+export const problem = (e, retry) => el("section", {}, el("h2", {}, "This did not load"), note(e.message), retry && el("p", {}, button("Try again", retry)));
+const NS = "http://www.w3.org/2000/svg";
+export function svg(tag, props = {}, ...children) {
+  const node = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(props)) node.setAttribute(k, v);
+  node.append(...children); return node;
+}
+export const logo = () => svg("svg", { viewBox: "0 0 48 48", "aria-hidden": "true" }, svg("rect", { width: 48, height: 48, rx: 13, fill: "var(--raised)" }),
+  svg("path", { d: "M14 12v24M24 9v27M34 14v24", stroke: "var(--soft)", "stroke-width": 2, "stroke-linecap": "round" }), svg("rect", { x: 10.5, y: 21, width: 7, height: 11, rx: 1.5, fill: "var(--down)" }), svg("rect", { x: 20.5, y: 14, width: 7, height: 14, rx: 1.5, fill: "var(--up)" }), svg("rect", { x: 30.5, y: 19, width: 7, height: 12, rx: 1.5, fill: "var(--accent)" }));
+let count = 0;
+/* The recent path of a price. Decoration beside the number, so it is hidden from screen readers. */
+export function spark(values, cls = "") {
+  const id = `s${++count}`, lo = Math.min(...values), hi = Math.max(...values), pts = values.map((v, i) => `${((i / (values.length - 1)) * 100).toFixed(2)},${(30 - ((v - lo) / (hi - lo || 1)) * 25).toFixed(2)}`).join(" ");
+  return svg("svg", { viewBox: "0 0 100 36", class: `spark ${cls}`, preserveAspectRatio: "none", "aria-hidden": "true" }, svg("defs", {}, svg("linearGradient", { id, x1: 0, y1: 0, x2: 0, y2: 1 }, svg("stop", { offset: 0, "stop-color": "currentColor", "stop-opacity": 0.32 }), svg("stop", { offset: 1, "stop-color": "currentColor", "stop-opacity": 0 }))),
+    svg("polygon", { points: `0,36 ${pts} 100,36`, fill: `url(#${id})` }), svg("polyline", { points: pts }));
+}
+export const chips = (trends) => el("div", { className: "chips" }, trends.map(([t, v]) => el("span", { className: "chip" }, `${t} `, trend(v))));
+/* Buy score against sell score. The two marks show the score a signal needs. */
+export function pull(buy, sell, need, small) {
+  const at = (v) => `${Math.max(0, Math.min(100, v)) / 2}%`;
+  return el("div", { className: "pull" + (small ? " small" : ""), role: "img", "aria-label": `Sell score ${sell.toFixed(0)}, buy score ${buy.toFixed(0)}, ${need} needed` }, el("div", { className: "ends" }, el("span", {}, "▼ Sell ", el("b", {}, sell.toFixed(0))), !small && el("span", { className: "muted" }, `${need} needed`), el("span", {}, el("b", {}, buy.toFixed(0)), " Buy ▲")),
+    el("div", { className: "track" }, el("i", { className: "sell", style: `width:${at(sell)}` }), el("i", { className: "buy", style: `width:${at(buy)}` }), el("b", { className: "mid", style: "left:50%" }), el("b", { style: `left:calc(50% - ${at(need)})` }), el("b", { style: `left:calc(50% + ${at(need)})` })));
+}
+/* How your money is split between coins: the four largest, then the rest together. */
+export function shares(items) {
+  const all = items.filter((x) => x.value > 0).sort((x, y) => y.value - x.value), sum = all.reduce((t, x) => t + x.value, 0);
+  if (all.length < 2) return "";
+  const top = all.slice(0, all.length === 5 ? 5 : 4).map((x, i) => ({ ...x, c: `var(--c${i + 1})` })), rest = all.slice(top.length);
+  if (rest.length) top.push({ name: `${rest.length} others`, value: rest.reduce((t, x) => t + x.value, 0), c: "var(--c0)" });
+  return el("div", {}, el("div", { className: "shares", "aria-hidden": "true" }, top.map((x) => el("i", { style: `width:${(100 * x.value) / sum}%;background:${x.c}`, title: x.name }))), el("div", { className: "key" }, top.map((x) => el("span", { style: `--c:${x.c}` }, `${x.name} ${((100 * x.value) / sum).toFixed(0)}%`))));
+}
+export const keep = {
+  get(name, other) { try { return JSON.parse(localStorage.getItem(name)) ?? other; } catch { return other; } },
+  set(name, value) { try { localStorage.setItem(name, JSON.stringify(value)); } catch { /* private window */ } },
+};
+let kept = null;
+export async function status(fresh = false) { if (!kept || fresh || Date.now() - kept.at > 60000) kept = { at: Date.now(), data: await load("/api/status") }; return kept.data; }
+export const color = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+const open = new Set();
+/* A list row that opens to show its details. */
+export function row(id, cells, details) {
+  const more = el("dl", { hidden: !open.has(id) }, details.filter(Boolean).map(([k, v]) => el("div", {}, el("dt", {}, k), el("dd", {}, v))));
+  const b = el("button", { type: "button", className: "row", "aria-expanded": String(open.has(id)) }, cells);
+  b.onclick = () => { more.hidden = !more.hidden; more.hidden ? open.delete(id) : open.add(id); b.setAttribute("aria-expanded", String(!more.hidden)); };
+  return el("li", {}, b, more);
+}
+export const cell = (top, bottom, num) => el("span", { className: num ? "num" : "" }, top, " ", el("small", {}, bottom || "\u00a0"));
