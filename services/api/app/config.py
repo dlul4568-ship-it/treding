@@ -1,7 +1,6 @@
 """Settings files, keys and the default choices. Keys come from the environment or .env and never leave this process."""
 import json
 import os
-import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -27,14 +26,12 @@ CHOICES = {
 }
 
 
-VERSION = "1.5"
-SAVED_KEYS = ROOT / "data" / "keys.env"         # written by the Connect form
-STARTED = time.time()
+VERSION = "1.6"
 
 
 def _files():
     """Places a key can be, the most recently saved first. Notepad likes to add .txt."""
-    found = [f for f in (SAVED_KEYS, ENV_FILE, ENV_FILE.with_name(ENV_FILE.name + ".txt")) if f.is_file()]
+    found = [f for f in (ENV_FILE, ENV_FILE.with_name(ENV_FILE.name + ".txt")) if f.is_file()]
     return sorted(found, key=lambda f: f.stat().st_mtime, reverse=True)
 
 
@@ -46,14 +43,9 @@ def _read(path) -> dict:
 
 
 def key(name: str) -> str:
-    """Keys typed into the app since it started come first, then the environment, then the files."""
-    try:
-        typed = _read(SAVED_KEYS).get(name) if SAVED_KEYS.stat().st_mtime >= STARTED else ""
-    except OSError:
-        typed = ""
-    outside = os.environ.get(name, "").strip()
-    if typed or outside.lower() not in ("", "later", "none", "-"):      # platforms insist on some value, so people type a placeholder
-        return typed or outside
+    """The environment comes first, then the .env file."""
+    if os.environ.get(name, "").strip():
+        return os.environ[name].strip()
     for path in _files():
         try:
             value = _read(path).get(name)
@@ -62,11 +54,3 @@ def key(name: str) -> str:
         if value:
             return value
     return ""
-
-
-def save_keys(new: dict) -> None:
-    """Keep keys typed into the app in data/keys.env, which only this app's user can read."""
-    SAVED_KEYS.parent.mkdir(parents=True, exist_ok=True)
-    old = _read(SAVED_KEYS) if SAVED_KEYS.is_file() else {}
-    with open(os.open(SAVED_KEYS, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
-        f.writelines(f"{k}={v}\n" for k, v in {**old, **new}.items())

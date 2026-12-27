@@ -37,21 +37,6 @@ Checked 27 December 2026. **Confirmed** means I read it in the provider's own re
 
 **What this means for Phase 2.** I can test Binance only against its real history files, because its live service refuses this container. Its live connection must be tested on your computer. I can test live data here with OKX, once its streaming address is also allowed.
 
-## CoinSwitch, for your own portfolio
-
-Used only to read your holdings and profit or loss, not as a price source for signals.
-
-| Item | Detail |
-|---|---|
-| Cost | [No charge for the API at present](https://api-trading.coinswitch.co/resources/terms) |
-| Where | The API licence is personal and [for use in India](https://api-trading.coinswitch.co/resources/terms) |
-| Read-only key | [Not mentioned](https://api-trading.coinswitch.co/get-started/generate-api-keys) |
-| Orders | [Coin orders](https://api-trading.coinswitch.co/spot/reference/list-orders), latest 500 finished ones, and [open futures orders](https://api-trading.coinswitch.co/futures/reference/open-orders) |
-| Coins | [Portfolio](https://api-trading.coinswitch.co/spot/reference/portfolio): balance, buy average, invested and current value in rupees |
-| Futures | [Positions](https://api-trading.coinswitch.co/futures/reference/get-positions), [wallet](https://api-trading.coinswitch.co/futures/reference/get-wallet-balance) and [own trades](https://api-trading.coinswitch.co/futures/reference/get-user-trades), 20 requests a minute each |
-
-**To check:** the terms say the licence is "solely for the purpose of entering into trades", and they restrict storing data. A private viewer of your own account looks low-risk to me, but ask api@coinswitch.co if you want certainty.
-
 ## India
 
 | | Upstox | Zerodha Kite Connect | Dhan | Fyers, Angel One |

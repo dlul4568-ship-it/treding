@@ -42,7 +42,7 @@ def test_every_private_address_is_shut_without_signing_in(site):
             r = site.request(method, path.replace("{number}", "1"), headers=APP, json={} if method == "POST" else None)
             assert r.status_code == 401 and r.json()["code"] == "sign_in", (method, path)
             checked += 1
-    assert checked > 25
+    assert checked >= 20
     assert "Sign in" in site.get("/").text
 
 
@@ -138,7 +138,7 @@ def test_no_login_is_written_in_the_project():
     for f in ("render.yaml", ".env.example", "server/install.sh", "services/api/app/login.py"):
         text = (ROOT / f).read_text()
         assert not re.search(r"APP_(USER|PASSWORD)\s*[=:]\s*[\"']?[A-Za-z0-9]", text.replace("APP_USER and", "")), f
-    assert (ROOT / "render.yaml").read_text().count("sync: false") == 5
+    assert (ROOT / "render.yaml").read_text().count("sync: false") == 3
 
 
 def test_your_own_computer_needs_no_login(monkeypatch, tmp_path):

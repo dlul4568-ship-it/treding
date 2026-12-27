@@ -545,12 +545,6 @@
     "max": 5,
     "label": "Account share risked per trade, in percent"
    },
-   "daily_loss_pct": {
-    "value": 3.0,
-    "min": 0.5,
-    "max": 20,
-    "label": "Daily loss limit, in percent"
-   },
    "liq_buffer": {
     "value": 0.25,
     "min": 0,

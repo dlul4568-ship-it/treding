@@ -341,16 +341,6 @@ def test_gap_in_candles_means_no_trade(tmp_path):
     assert d["decision"] == "NO TRADE" and ("Stale data", "Candles are missing in the last 50.") in d["fails"]
 
 
-def test_daily_loss_limit_blocks_new_paper_trades(tmp_path):
-    async def go():
-        s = service(tmp_path)
-        body = {"market": "crypto", "pnl": -301, "closed_at": time.time()}
-        s.store.run("INSERT INTO paper(status,body) VALUES('closed',?)", json.dumps(body))
-        with pytest.raises(ValueError, match="Daily loss limit"):
-            await s.open_paper("crypto", "BTCUSDT", "1h", {"side": 1, "entry": 1, "stop": 0.5, "t1": 2, "t2": 3}, 1, True, "")
-    asyncio.run(go())
-
-
 # ---- explanations ----
 
 def test_explanation_uses_only_known_numbers(tmp_path):

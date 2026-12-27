@@ -3,7 +3,6 @@ import asyncio
 import json
 import time
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
@@ -11,85 +10,23 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import demo as sample
 from . import hours, insight, login
-from .coinswitch import CoinSwitchClient, CoinSwitchError, clean
-from .config import DEFAULTS, LIMITS, TIMEFRAMES, VERSION, key, save_keys
-from .portfolio import closed_futures, futures_report, orders_report, overall, sold_coins, spot_report
+from .config import DEFAULTS, LIMITS, TIMEFRAMES, VERSION, key
 from .service import KEYS, Service
 from .sources import INDIA, SourceError
 
 STATIC = Path(__file__).parent / "static"
 WATCH = True                    # the background scan; tests switch it off
-CLOSED_DAYS = 90                # how far back closed futures trades are read
-REUSE_SECONDS = 20              # protects CoinSwitch's limits when several tabs are open; memory only
-
-
-class Portfolio:
-    def __init__(self):
-        self.client: CoinSwitchClient | None = None
-        self.keys: tuple[str, str] | None = None
-        self.old: list[CoinSwitchClient] = []
-        self.transport = None                   # tests put a stand-in for CoinSwitch here
-        self.locks: dict[str, asyncio.Lock] = {}
-        self.recent: dict[str, tuple[float, dict]] = {}
-        self.trades: tuple[float, list, bool] | None = None
-
-    def connect(self) -> CoinSwitchClient:
-        """New keys take effect at once. The old client is closed at the end, because another request may still be using it."""
-        now = (key("COINSWITCH_API_KEY"), key("COINSWITCH_SECRET_KEY"))
-        if self.client is None or (self.keys is not None and now != self.keys):
-            fresh = CoinSwitchClient(*now, transport=self.transport)
-            if self.client:
-                self.old.append(self.client)
-            self.client, self.keys, self.recent, self.trades = fresh, now, {}, None
-        return self.client
-
-    async def reuse(self, name: str, build, fresh: bool = False) -> dict:
-        """Failures are kept for a moment too, so a part that does not work cannot use up CoinSwitch's request limit."""
-        async with self.locks.setdefault(name, asyncio.Lock()):
-            when, result = self.recent.get(name, (0, None))
-            if result is None or time.monotonic() - when > (3 if fresh else REUSE_SECONDS):
-                result = await build()
-                self.recent[name] = (time.monotonic(), result)
-            return result
-
-    async def fills(self) -> tuple[list, bool]:
-        """Your futures fills of the last 90 days, read again at most every 5 minutes because it takes 13 requests."""
-        if self.trades is None or time.monotonic() - self.trades[0] > 300:
-            self.trades = (time.monotonic(), *await self.connect().futures_fills(CLOSED_DAYS))
-        return self.trades[1], self.trades[2]
-
-    async def disconnect(self) -> None:
-        for client in (*self.old, *([self.client] if self.client else [])):
-            await client.close()
-        self.client, self.old = None, []
-
-
-def stamp(label: str, **parts) -> dict:
-    return {"label": label, "read_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), **parts}
-
-
-async def attempt(work) -> dict:
-    """One part failing must not hide the other, and must never look like a zero."""
-    try:
-        return {"ok": True, **await work}
-    except CoinSwitchError as e:
-        return {"ok": False, "code": e.code, "message": e.message}
-    except (KeyError, TypeError, AttributeError, ValueError, ArithmeticError, RuntimeError):
-        return {"ok": False, "code": "unexpected", "message": "CoinSwitch sent an answer in an unexpected format. Press Check connection and send me the report."}
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    app.state.portfolio = Portfolio()
     app.state.service = Service()
     app.state.door = login.Door(app.state.service.store)
     task = asyncio.create_task(app.state.service.watch()) if WATCH else None
     yield
     if task:
         task.cancel()
-    await app.state.portfolio.disconnect()
 
 
 app = FastAPI(title="Trading analysis", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
@@ -173,111 +110,6 @@ async def change_password(request: Request, body: dict):
     return let_in(request)
 
 
-@app.get("/api/portfolio")
-async def portfolio(request: Request, demo: bool = False, fresh: bool = False):
-    if demo:
-        return stamp("DEMO", spot={"ok": True, **spot_report(sample.PORTFOLIO)}, futures={"ok": True, **futures_report(sample.WALLET, sample.POSITIONS)},
-                     orders={"ok": True, "list": orders_report(sample.SPOT_OPEN, sample.FUTURES_OPEN), "problem": ""})
-    state: Portfolio = request.app.state.portfolio
-    try:
-        client = state.connect()
-    except CoinSwitchError as e:
-        return stamp("NOT CONNECTED", code=e.code, message=e.message)
-
-    async def spot():
-        return spot_report(await client.portfolio())
-
-    async def orders():
-        """Coins and futures are read apart, so one failing still shows the other and says so."""
-        got, problems = {"coins": [], "futures": []}, []
-        for name, read in (("coins", client.spot_orders(True)), ("futures", client.futures_orders())):
-            try:
-                got[name] = await read
-            except CoinSwitchError as e:
-                problems.append(f"Open {name} orders could not be read. {e.message}")
-        if len(problems) == 2:
-            raise CoinSwitchError("coinswitch_error", " ".join(problems))
-        return {"list": orders_report(got["coins"], got["futures"]), "problem": " ".join(problems)}
-
-    async def build():
-        async def both():
-            placed = await attempt(orders())
-
-            async def futures():
-                return futures_report(*await client.futures({o["symbol"] for o in placed.get("list", []) if o["kind"] == "futures"}))
-            return placed, await attempt(futures())
-        coins, (placed, positions) = await asyncio.gather(attempt(spot()), both())
-        parts = {"spot": coins, "futures": positions, "orders": placed}
-        return stamp("LIVE" if parts["spot"]["ok"] or parts["futures"]["ok"] else "NO DATA", **parts)
-
-    return await state.reuse("portfolio", build, fresh)
-
-
-@app.get("/api/coinswitch-check")
-async def coinswitch_check(request: Request):
-    """What CoinSwitch answers to each request, in a form that is safe to send to someone who helps you."""
-    state: Portfolio = request.app.state.portfolio
-    try:
-        client = state.connect()
-        rows = await client.check()
-    except CoinSwitchError as e:
-        return {"version": VERSION, "rows": [], "message": e.message}
-    return {"version": VERSION, "rows": rows, "pair": client._pair, "message": ""}
-
-
-@app.post("/api/coinswitch-keys")
-async def coinswitch_keys(request: Request, body: dict):
-    """Try the keys first, then keep them on this computer or server. They are never sent back to the page."""
-    api, secret = clean(str(body.get("api_key", ""))), clean(str(body.get("secret_key", "")))
-    try:
-        trial = CoinSwitchClient(api, secret, transport=request.app.state.portfolio.transport)
-    except CoinSwitchError as e:
-        raise ValueError(e.message) from None
-    try:
-        await trial.portfolio()
-    except CoinSwitchError as e:
-        if e.code == "refused":
-            raise ValueError(e.message) from None           # anything else can be a passing problem, so the keys are kept
-    finally:
-        await trial.close()
-    save_keys({"COINSWITCH_API_KEY": api, "COINSWITCH_SECRET_KEY": secret})
-    return {"ok": True}
-
-
-@app.get("/api/overall")
-async def overall_result(request: Request, demo: bool = False):
-    """Coins held, coins sold, open futures and closed futures in one rupee figure."""
-    if demo:
-        spot, futures = {"ok": True, **spot_report(sample.PORTFOLIO)}, {"ok": True, **futures_report(sample.WALLET, sample.POSITIONS)}
-        sold, closed = {"ok": True, **sold_coins(sample.SPOT_CLOSED, sample.PORTFOLIO)}, {"ok": True, **closed_futures(sample.FILLS, True, futures["positions"])}
-        return stamp("DEMO", ok=True, days=CLOSED_DAYS, **overall(spot, sold, futures, closed, sample.RATE), sold=sold, closed=closed)
-    state: Portfolio = request.app.state.portfolio
-    now = await portfolio(request)
-    if "spot" not in now:
-        return {**now, "ok": False}
-    client = state.connect()
-
-    async def sold():
-        rows = await client.portfolio()
-        return sold_coins(await client.spot_orders(False) + await client.spot_orders(True), rows)
-
-    async def closed():
-        if not now["futures"]["ok"]:
-            raise CoinSwitchError(now["futures"]["code"], now["futures"]["message"])
-        return closed_futures(*await state.fills(), now["futures"]["positions"])
-
-    async def build():
-        parts = {"sold": await attempt(sold()), "closed": await attempt(closed())}
-        try:
-            rate = await client.usdt_in_rupees()
-        except (CoinSwitchError, AttributeError, TypeError):
-            rate = None
-        result = overall(now["spot"], parts["sold"], now["futures"], parts["closed"], rate)
-        return stamp("LIVE" if result["total"] is not None else "NO DATA", ok=result["total"] is not None, days=CLOSED_DAYS, **result, **parts)
-
-    return await state.reuse("overall", build)
-
-
 # ---------- markets ----------
 
 @app.exception_handler(SourceError)
@@ -305,7 +137,7 @@ async def status(request: Request):
     c = s.choices()
     return {"version": VERSION, "hosted": login.ONLINE, "platform": login.PLATFORM, "user": login.user() if login.ONLINE else "", "choices": {k: v for k, v in c.items() if not k.startswith("_")}, "timeframes": [t for t in TIMEFRAMES if t != "1W"], "rules": s.rules_id(), "problem": s.problem, "india": list(INDIA),
             "markets": {m: {**{k: v for k, v in hours.state(m, now).items() if k != "session"}, "ready": s.ready(m), "source": s.feed.adapter(m).name, "needs": KEYS.get(m, ()), "calendar_ok": hours.known_year(m, now)} for m in hours.NAMES},
-            "keys": {n: bool(key(n)) for n in ("COINSWITCH_API_KEY", "UPSTOX_TOKEN", "ALPACA_KEY", "TELEGRAM_BOT_TOKEN", "ANTHROPIC_API_KEY")},
+            "keys": {n: bool(key(n)) for n in ("UPSTOX_TOKEN", "ALPACA_KEY", "TELEGRAM_BOT_TOKEN", "ANTHROPIC_API_KEY")},
             "params": [{"name": k, "value": s.params()[k], "default": DEFAULTS[k], "min": LIMITS[k][0], "max": LIMITS[k][1], "label": LIMITS[k][2]} for k in DEFAULTS],
             "gaps": s.store.rows("SELECT * FROM gaps ORDER BY id DESC LIMIT 10")}
 
@@ -392,43 +224,6 @@ async def size(request: Request, market: str, symbol: str, side: int, entry: flo
     if side not in (1, -1):
         raise ValueError("Side must be buy or sell.")
     return service(request).size(market, symbol, side, entry, stop, account, risk_pct, leverage, target)
-
-
-@app.get("/api/paper")
-async def paper(request: Request):
-    s = service(request)
-    rows = s.paper_rows()
-    for r in rows:
-        if r["status"] == "open" and r["body"].get("fill"):
-            try:
-                closed, forming, _ = await s.feed.series(r["body"]["market"], r["body"]["symbol"], "15m")
-                r["price"] = (forming or closed[-1])[4]
-            except SourceError:
-                pass
-    p = s.params()
-    return {"trades": rows, "limits": {m: {"account": a, "today": s.today_loss(m), "limit": a * p["risk.daily_loss_pct"] / 100} for m, a in s.choices()["account"].items()}}
-
-
-@app.post("/api/paper")
-async def open_paper(request: Request, body: dict):
-    check(body["market"], body["symbol"], body["tf"])
-    plan = {k: float(body["plan"][k]) for k in ("entry", "stop", "t1", "t2")} | {"side": 1 if body["plan"]["side"] == 1 else -1}
-    return {"id": await service(request).open_paper(body["market"], body["symbol"], body["tf"], plan, float(body["size"]), bool(body.get("market_entry")), str(body.get("note", ""))[:2000])}
-
-
-@app.post("/api/paper/{number}/close")
-async def close_paper(request: Request, number: int):
-    await service(request).close_paper(number)
-    return {"ok": True}
-
-
-@app.post("/api/paper/{number}/lesson")
-async def lesson(request: Request, number: int, body: dict):
-    s = service(request)
-    for row in s.paper_rows(f"id={number}"):
-        row["body"]["lesson"] = str(body.get("text", ""))[:2000]
-        s.store.run("UPDATE paper SET body=? WHERE id=?", json.dumps(row["body"]), number)
-    return {"ok": True}
 
 
 @app.get("/api/alerts")

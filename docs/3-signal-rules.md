@@ -213,8 +213,6 @@ Buy-and-hold for the same period is always shown beside it, with its return and 
 
 The app also warns if liquidation is less than `risk.liq_buffer` = 0.25 of the stop distance beyond the stop. The real MMR depends on position size and comes from the exchange's own table. Exchanges liquidate on mark price, not last price, so this is always labelled an estimate.
 
-**Daily loss limit:** after losing `risk.daily_loss_pct` = 3 percent in a day, paper trading blocks new trades until the next day.
-
 ## 11. What a first check on real data showed
 
 I ran the pattern rules (not the signals) on real BTC candles from September to November 2026.

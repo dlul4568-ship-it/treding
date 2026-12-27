@@ -1,4 +1,4 @@
-"""Analyses markets, watches them in the background, logs signals once, follows results, and runs paper trades."""
+"""Analyses markets, watches them in the background, logs signals once and follows their results."""
 import asyncio
 import hashlib
 import json
@@ -8,7 +8,7 @@ import httpx
 
 from . import backtest, hours, risk
 from .config import DEFAULTS, HIGHER, RULES, TIMEFRAMES, key
-from .engine import C, H, L, O, SETUP_NAMES, T, X, Engine, Trade, trend_at, trend_line
+from .engine import C, H, L, SETUP_NAMES, T, X, Engine, Trade, trend_at, trend_line
 from .feed import Feed
 from .sources import SourceError
 from .store import DONE, Store
@@ -208,7 +208,6 @@ class Service:
                                   "was": self._was(a["candles"], now), "spark": [c[C] for c in a["candles"][-40:]]}
                 await self.log(a)
         await self.follow()
-        await self.papers()
         await self.price_alerts()
 
     @staticmethod
@@ -244,7 +243,7 @@ class Service:
         except httpx.HTTPError:
             return "Telegram could not be reached."
 
-    # ---------- following signals and paper trades ----------
+    # ---------- following signals ----------
 
     async def _candles_after(self, market, symbol, tf, since):
         """Closed candles from `since`, and the changes of character that could cancel a waiting trade."""
@@ -279,95 +278,6 @@ class Service:
                     final = what in DONE
                     self.store.run("INSERT OR IGNORE INTO signal_events(signal,at,event,price,r) VALUES(?,?,?,?,?)", s["id"], when, what, price, t.r if final and t.status == "closed" else None)
                     await self.tell(f"{s['symbol']} {s['tf']}: {what}", f"The {s['decision']} signal: {what} at {price:.6g}." + (f" Result {t.r:+.2f}R after costs." if final and t.status == "closed" else ""), "#/signals")
-
-    async def _part(self, market, symbol, begin, end):
-        """The rest of the candle in which a paper trade was opened, joined from 1-minute candles."""
-        got = await self.feed.adapter(market).candles(symbol, "1m", begin // 60 * 60)
-        got = [c for c in got if c[T] >= begin and c[X] <= min(end, time.time()) + 1]
-        return (got[0][T], got[0][O], max(c[H] for c in got), min(c[L] for c in got), got[-1][C], sum(c[5] for c in got), got[-1][X]) if got else None
-
-    async def paper_state(self, row, now=None):
-        """Replay a paper trade from its entry. The same careful fills as the backtest."""
-        b = row["body"]
-        step, t = TIMEFRAMES[b["tf"]], Trade(b["plan"], self.params(), b["cost"], filled_at=b["opened"] if b["market_entry"] else None)
-        if b["market"] == "crypto":
-            t.funding = await self.feed.funding(b["market"], b["symbol"], 90)
-        end = b["first_end"]
-        if not b.get("first") and time.time() > end + 5:
-            b["first"] = await self._part(b["market"], b["symbol"], b["opened"], end) or "none"
-        if b.get("first") and b["first"] != "none":
-            t.step(tuple(b["first"]))
-        candles, turns = await self._candles_after(b["market"], b["symbol"], b["tf"], end)
-        for c in candles:
-            t.step(c, (c[T], -b["plan"]["side"]) in turns)
-        if now and t.status in ("waiting", "open"):         # you asked to close: first check what happened since the last candle
-            since = max(b["opened"], candles[-1][X] if candles else end if b.get("first") else b["opened"])
-            rest = await self._part(b["market"], b["symbol"], since, now)
-            if rest:
-                t.step(rest)
-        return t
-
-    async def papers(self):
-        for row in self.paper_rows("status IN ('waiting','open')"):
-            if not self.ready(row["body"]["market"]):
-                continue
-            try:
-                self._keep_paper(row, await self.paper_state(row))
-            except SourceError:
-                continue
-
-    def paper_rows(self, where="1"):
-        return [{**r, "body": json.loads(r["body"])} for r in self.store.rows(f"SELECT * FROM paper WHERE {where} ORDER BY id DESC")]
-
-    def _keep_paper(self, row, t):
-        b = row["body"]
-        b |= {"events": t.events, "fill": t.fill * t.d if t.fill is not None else None, "left": t.left, "closed_at": t.exit_time or (t.events[-1][0] if t.status in ("expired", "cancelled") else None)}
-        if t.status == "closed":
-            b |= {"r": t.r, "pnl": t.r * t.risk * b["size"]}
-        self.store.run("UPDATE paper SET status=?, body=? WHERE id=?", t.status, json.dumps(b), row["id"])
-
-    def today_loss(self, market):
-        """Money made or lost by paper trades closed today in this market, on this computer's calendar."""
-        today = time.localtime()[:3]
-        return sum(r["body"].get("pnl") or 0 for r in self.paper_rows("status='closed'") if r["body"]["market"] == market and time.localtime(r["body"]["closed_at"])[:3] == today)
-
-    async def open_paper(self, market, symbol, tf, plan, size, market_entry, note):
-        picks, p = self.choices(), self.params()
-        limit = picks["account"][market] * p["risk.daily_loss_pct"] / 100
-        if self.today_loss(market) <= -limit:
-            raise ValueError(f"Daily loss limit reached. Paper trades in this market lost {p['risk.daily_loss_pct']:g}% of the account today. New ones are blocked until tomorrow.")
-        d = plan["side"]
-        if size <= 0 or (plan["entry"] - plan["stop"]) * d <= 0 or (plan["t1"] - plan["entry"]) * d <= 0 or (plan["t2"] - plan["t1"]) * d < 0:
-            raise ValueError("Check the size, stop and targets. They must be on the correct sides of the entry.")
-        if not hours.state(market, time.time())["open"] and market_entry:
-            raise ValueError("The market is closed.")
-        closed, forming, asked = await self.feed.series(market, symbol, tf)
-        label = self.feed.label(market, tf, closed[-1][X], asked)[0]
-        if label == "STALE":
-            raise ValueError("The price is stale, so a paper trade cannot be opened.")
-        if market_entry:
-            plan = {**plan, "entry": (forming or closed[-1])[C]}
-            if (plan["entry"] - plan["stop"]) * d <= 0 or (plan["t1"] - plan["entry"]) * d <= 0:
-                raise ValueError("The price has already passed the stop or target.")
-        now = time.time()
-        body = {"market": market, "symbol": symbol, "tf": tf, "plan": plan, "size": size, "cost": picks["cost"][market], "market_entry": market_entry, "opened": now, "label": label, "note": note, "lesson": "",
-                "first_end": forming[X] if forming else closed[-1][X], "events": []}
-        return self.store.run("INSERT INTO paper(status,body) VALUES(?,?)", "open" if market_entry else "waiting", json.dumps(body))
-
-    async def close_paper(self, number):
-        rows = self.paper_rows(f"id={int(number)} AND status IN ('waiting','open')")
-        if not rows:
-            raise ValueError("That trade is already closed.")
-        row, b = rows[0], rows[0]["body"]
-        now = time.time()
-        t = await self.paper_state(row, now)
-        if t.status == "open":
-            closed, forming, _ = await self.feed.series(b["market"], b["symbol"], b["tf"])
-            t.close_now((forming or closed[-1])[C], now)
-        elif t.status == "waiting":
-            t.status = "cancelled"
-            t.events.append((now, "cancelled by you", b["plan"]["entry"]))
-        self._keep_paper(row, t)
 
     async def price_alerts(self):
         for a in self.store.rows("SELECT * FROM alerts WHERE active=1"):

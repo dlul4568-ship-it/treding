@@ -439,14 +439,12 @@ def trend_at(line, close_time):
 
 class Trade:
     """Follows one plan candle by candle with careful fills. If a candle hits stop and target, the stop counts."""
-    def __init__(self, plan, params, cost_side_pct, funding=(), filled_at=None):
+    def __init__(self, plan, params, cost_side_pct, funding=()):
         self.p, self.plan, self.d, self.cost = params, plan, plan["side"], cost_side_pct / 100
         self.entry, self.stop, self.t1, self.t2 = (plan[k] * self.d for k in ("entry", "stop", "t1", "t2"))
         self.risk, self.funding = self.entry - self.stop, funding
         self.status, self.fill, self.fill_time, self.age, self.held, self.left, self.gross, self.paid = "waiting", None, None, 0, 0, 1.0, 0.0, 0.0
         self.events, self.exit_time, self.half = [], None, False
-        if filled_at is not None:
-            self._open(self.entry, filled_at)
 
     def _open(self, price, when):
         self.status, self.fill, self.fill_time = "open", price, when
@@ -473,9 +471,6 @@ class Trade:
     @property
     def r(self):
         return (self.gross - self.paid) / self.risk
-
-    def close_now(self, price, when):
-        self._exit(price * self.d, 1.0, when, "closed by you")
 
     def step(self, c, against=False):
         """`against` is True when this candle brought a change of character against the trade."""

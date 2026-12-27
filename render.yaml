@@ -1,5 +1,5 @@
 # Lets Render run this app from GitHub: New > Blueprint > choose this repository.
-# Render asks for the four values marked "sync: false" and keeps them private. Never write them in this file.
+# Render asks for the two values marked "sync: false" and keeps them private. Never write them in this file.
 services:
   - type: web
     name: trading-analyst
@@ -20,8 +20,4 @@ services:
       - key: APP_USER
         sync: false
       - key: APP_PASSWORD
-        sync: false
-      - key: COINSWITCH_API_KEY
-        sync: false
-      - key: COINSWITCH_SECRET_KEY
         sync: false

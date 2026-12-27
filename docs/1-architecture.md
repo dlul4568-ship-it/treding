@@ -5,12 +5,12 @@
 One Python program serves the website, reads the markets, runs the rules and keeps one small database file. All analysis happens in one rule engine, so the chart, the live signals and the backtest can never disagree. No part of the system has code that can place an order.
 
 ```
- Binance   OKX   Upstox  Alpaca  CoinSwitch     Claude API    Telegram
-    |       |      |       |         |          (optional)    (optional)
-    v       v      v       v         v               ^            ^
+ Binance   OKX   Upstox  Alpaca                 Claude API    Telegram
+    |       |      |       |                    (optional)    (optional)
+    v       v      v       v                         ^            ^
  +-----------------------------------------------------------------+
  |  Python service (FastAPI), on this computer only                |
- |  sources -> feed -> engine -> signals, alerts, paper trades     |
+ |  sources -> feed -> engine -> signals, alerts                   |
  |                       ^                                         |
  |                   backtest (same engine)      data/app.db       |
  +-----------------------------------------------------------------+
@@ -55,10 +55,6 @@ class MarketAdapter(Protocol):
 
 There is deliberately no order method. A test will fail the build if order-placing endpoints appear anywhere in the code.
 
-## Portfolio connection
-
-A portfolio is your account, not market data, so it is separate from the market adapters. CoinSwitch is the first one (`services/api/app/coinswitch.py`). The app keeps answers in memory for 20 seconds and does not save them.
-
 ## LIVE, DELAYED and DEMO
 
 The label is worked out from facts and travels with every candle, signal and insight. The screen never guesses it.
@@ -84,7 +80,7 @@ Two states can be added: **STALE** (messages stopped) and **CLOSED** (outside ma
 |---|---|---|
 | `signals`, `signal_events` | Every live signal, its reasons and its result | **Insert only.** The database blocks edits and deletes, and each signal carries a fingerprint of the one before |
 | `runs`, `run_trades` | Backtests and every trade | Insert only |
-| `paper`, `alerts`, `drawings`, `settings`, `notices`, `gaps` | Your own data, and the times the app was off | Editable |
+| `alerts`, `drawings`, `settings`, `notices`, `gaps` | Your own data, and the times the app was off | Editable |
 
 Market candles stay in memory and are not saved.
 
@@ -99,9 +95,8 @@ Market candles stay in memory and are not saved.
 
 ## Security
 
-- Keys live in environment variables or private files beside the app (`.env`, and `data/keys.env` for keys typed into the Connect form). They are never sent back to the browser, and tests check the answers for them.
-- Upstox's Analytics Token and public crypto data cannot trade.
-- CoinSwitch's documentation mentions no read-only key, so its key is treated as able to trade. The app limits itself: its CoinSwitch client can only read from a short list of addresses, and none of them places, changes or cancels an order. All are GET requests except one: CoinSwitch answers the list of open futures orders only to a POST. That request may carry only the exchange, a page size and a time range. Tests enforce all of this. The portfolio service listens on `127.0.0.1` only.
+- Keys live in environment variables or in the private file `.env` beside the app. They are never sent back to the browser, and tests check the answers for them.
+- No key this app uses for charts needs trading rights: public crypto prices need no key and Upstox's Analytics Token is read-only. Tests fail if code that could place an order appears anywhere.
 - The service listens on `127.0.0.1` only, refuses other host names, and refuses any change that does not come from its own page. On your own computer there is no login, because nothing else can reach it.
 - On a server, `server/install.sh` puts Caddy in front for HTTPS and sets `APP_DOMAIN`. The app then refuses to start without a password and answers nothing but the sign-in page without a session. The ID and password come from outside the code: a private file on your own server, where the password is only a scrypt hash, or the private settings of a platform such as Render. Sessions are stored only as fingerprints, and five wrong tries block an address for 15 minutes (20 in total on a platform). The service runs as its own user, can write only to `data/`, and cannot change its own code.
 

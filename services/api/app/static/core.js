@@ -35,7 +35,6 @@ export const price = (v) => fmt(v, { minimumFractionDigits: Math.min(2, priceDig
 export const inr = (v, digits = 2) => fmt(v, { style: "currency", currency: "INR", minimumFractionDigits: 2, maximumFractionDigits: Math.max(2, digits) });
 export const usdt = (v, digits = 2) => (v == null ? NA : fmt(v, { minimumFractionDigits: 2, maximumFractionDigits: Math.max(2, digits) }) + " USDT");
 export const money = { crypto: (v) => usdt(v), india: (v) => inr(v), us: (v) => fmt(v, { style: "currency", currency: "USD" }) };
-export const qty = (v) => fmt(v, { maximumFractionDigits: 8 });
 export const pct = (v) => (v == null ? "" : fmt(Math.abs(v), { maximumFractionDigits: 2 }) + "%");
 export const rText = (v) => (v == null ? NA : `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(2)}R`);
 export const when = (s, o = { dateStyle: "medium", timeStyle: "short" }) => (s ? new Date(s * 1000).toLocaleString(undefined, o) : NA);
@@ -101,14 +100,6 @@ export function pull(buy, sell, need, small) {
   const at = (v) => `${Math.max(0, Math.min(100, v)) / 2}%`;
   return el("div", { className: "pull" + (small ? " small" : ""), role: "img", "aria-label": `Sell score ${sell.toFixed(0)}, buy score ${buy.toFixed(0)}, ${need} needed` }, el("div", { className: "ends" }, el("span", {}, "▼ Sell ", el("b", {}, sell.toFixed(0))), !small && el("span", { className: "muted" }, `${need} needed`), el("span", {}, el("b", {}, buy.toFixed(0)), " Buy ▲")),
     el("div", { className: "track" }, el("i", { className: "sell", style: `width:${at(sell)}` }), el("i", { className: "buy", style: `width:${at(buy)}` }), el("b", { className: "mid", style: "left:50%" }), el("b", { style: `left:calc(50% - ${at(need)})` }), el("b", { style: `left:calc(50% + ${at(need)})` })));
-}
-/* How your money is split between coins: the four largest, then the rest together. */
-export function shares(items) {
-  const all = items.filter((x) => x.value > 0).sort((x, y) => y.value - x.value), sum = all.reduce((t, x) => t + x.value, 0);
-  if (all.length < 2) return "";
-  const top = all.slice(0, all.length === 5 ? 5 : 4).map((x, i) => ({ ...x, c: `var(--c${i + 1})` })), rest = all.slice(top.length);
-  if (rest.length) top.push({ name: `${rest.length} others`, value: rest.reduce((t, x) => t + x.value, 0), c: "var(--c0)" });
-  return el("div", {}, el("div", { className: "shares", "aria-hidden": "true" }, top.map((x) => el("i", { style: `width:${(100 * x.value) / sum}%;background:${x.c}`, title: x.name }))), el("div", { className: "key" }, top.map((x) => el("span", { style: `--c:${x.c}` }, `${x.name} ${((100 * x.value) / sum).toFixed(0)}%`))));
 }
 export const keep = {
   get(name, other) { try { return JSON.parse(localStorage.getItem(name)) ?? other; } catch { return other; } },

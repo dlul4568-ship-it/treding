@@ -1,11 +1,11 @@
 import { $, el, load, keep, toast, status, logo, APP_NAME } from "/static/core.js";
 import * as chart from "/static/chart.js";
 import * as pages from "/static/pages.js";
-import * as portfolio from "/static/portfolio.js";
+import * as learn from "/static/learn.js";
 
-const ICONS = { home: "M4 11 12 4l8 7v9h-5v-6H9v6H4z", chart: "M6 4v16M6 8h0M12 7v13M18 3v14M4 8h4v7H4zM10 10h4v6h-4zM16 6h4v7h-4z", scan: "M4 6h16M4 12h10M4 18h6M17 14a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM19.5 19.5 22 22", test: "M4 20V4M4 20h16M7 15l4-5 3 3 5-7", paper: "M6 3h9l4 4v14H6zM9 11h7M9 15h7M9 7h3", coins: "M12 4c4 0 7 1.300 7 3s-3 3-7 3-7-1.300-7-3 3-3 7-3zM5 7v10c0 1.700 3 3 7 3s7-1.300 7-3V7M5 12c0 1.700 3 3 7 3s7-1.300 7-3", settings: "M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4" };
+const ICONS = { home: "M4 11 12 4l8 7v9h-5v-6H9v6H4z", chart: "M6 4v16M6 8h0M12 7v13M18 3v14M4 8h4v7H4zM10 10h4v6h-4zM16 6h4v7h-4z", scan: "M4 6h16M4 12h10M4 18h6M17 14a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM19.5 19.5 22 22", test: "M4 20V4M4 20h16M7 15l4-5 3 3 5-7", learn: "M4 5.5c3-1.200 5.500-1 8 .8 2.500-1.800 5-2 8-.8V18c-3-1.200-5.500-1-8 .8-2.500-1.800-5-2-8-.8zM12 6.300v12.500", settings: "M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4" };
 const PAGES = [["", "Home", "home", pages.home], ["chart", "Chart", "chart", chart.show], ["scanner", "Scanner", "scan", pages.scanner], ["backtest", "Backtest", "test", pages.backtest],
-  ["paper", "Paper", "paper", pages.paper], ["portfolio", "CoinSwitch", "coins", portfolio.show], ["settings", "Settings", "settings", pages.settings], ["signals", "", "", pages.signals]];
+  ["learn", "Learn", "learn", learn.show], ["settings", "Settings", "settings", pages.settings], ["signals", "", "", pages.signals]];
 
 function icon(d) {
   const ns = "http://www.w3.org/2000/svg", s = document.createElementNS(ns, "svg"), p = document.createElementNS(ns, "path");

@@ -13,7 +13,6 @@ CREATE TABLE IF NOT EXISTS signals(id INTEGER PRIMARY KEY, name TEXT UNIQUE, at 
 CREATE TABLE IF NOT EXISTS signal_events(id INTEGER PRIMARY KEY, signal INTEGER, at REAL, event TEXT, price REAL, r REAL, UNIQUE(signal, event));
 CREATE TABLE IF NOT EXISTS runs(id INTEGER PRIMARY KEY, name TEXT, at REAL, body TEXT);
 CREATE TABLE IF NOT EXISTS run_trades(run INTEGER, market TEXT, symbol TEXT, tf TEXT, setup TEXT, side INTEGER, score REAL, part TEXT, at REAL, r REAL);
-CREATE TABLE IF NOT EXISTS paper(id INTEGER PRIMARY KEY, status TEXT, body TEXT);
 CREATE TABLE IF NOT EXISTS alerts(id INTEGER PRIMARY KEY, market TEXT, symbol TEXT, side TEXT, price REAL, active INTEGER DEFAULT 1);
 CREATE TABLE IF NOT EXISTS notices(id INTEGER PRIMARY KEY, at REAL, title TEXT, text TEXT, link TEXT);
 CREATE TABLE IF NOT EXISTS drawings(name TEXT PRIMARY KEY, body TEXT);
@@ -88,4 +87,4 @@ class Store:
         return self.run("INSERT INTO notices(at,title,text,link) VALUES(?,?,?,?)", time.time(), title, text, link)
 
 
-DONE = {"stop", "stop at entry", "target 2", "time limit", "not filled", "cancelled before entry", "closed by you"}
+DONE = {"stop", "stop at entry", "target 2", "time limit", "not filled", "cancelled before entry"}

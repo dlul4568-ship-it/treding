@@ -1,10 +1,10 @@
 /* The chart screen: candles, indicators, automatic zones, your drawings, and the panel beside it. */
 import * as LWC from "/static/vendor/lightweight-charts.mjs";
-import { $, fill, el, load, send, keep, status, color, price, fmt, usdt, inr, pct, rText, when, trend, call, badge, tile, note, muted, box, button, link, field, select, toast, busy, problem, mark, money, chips, pull, SETUPS, MARKETS, NA } from "/static/core.js";
+import { $, fill, el, load, send, keep, status, color, price, fmt, pct, rText, when, trend, call, badge, tile, note, muted, box, button, link, field, select, toast, busy, problem, mark, money, chips, pull, SETUPS, MARKETS, NA } from "/static/core.js";
 
 const LAYERS = [["zones", "Support and resistance", "Areas where price turned more than once."], ["blocks", "Order blocks", "The last opposite candle before a strong break."], ["gaps", "Fair value gaps", "Gaps left by a fast move."],
   ["liquidity", "Liquidity levels", "Past highs and lows where stops probably sit."], ["sweeps", "Liquidity sweeps", "Price poked past a level and closed back."], ["events", "Structure breaks", "BOS: the trend goes on. CHoCH: a possible turn."],
-  ["plans", "Signals and my positions", "Entry, stop and targets. Also your CoinSwitch futures and open orders."], ["volume", "Volume"], ["ema", "EMA 20 and 50"], ["vwap", "VWAP"], ["bb", "Bollinger Bands"], ["rsi", "RSI"], ["macd", "MACD"], ["atr", "ATR"]];
+  ["plans", "Signals", "Entry, stop and targets of a running signal."], ["volume", "Volume"], ["ema", "EMA 20 and 50"], ["vwap", "VWAP"], ["bb", "Bollinger Bands"], ["rsi", "RSI"], ["macd", "MACD"], ["atr", "ATR"]];
 const START = { zones: 1, blocks: 1, gaps: 0, liquidity: 0, sweeps: 1, events: 1, plans: 1, volume: 1, ema: 1, vwap: 0, bb: 0, rsi: 1, macd: 0, atr: 0 };
 const TOOLS = [["trend", "Trend line", 2], ["level", "Horizontal line", 1], ["box", "Rectangle", 2], ["fib", "Fibonacci", 2], ["text", "Text note", 1]];
 const fade = (hex, a) => hex + Math.round(a * 255).toString(16).padStart(2, "0");
@@ -47,15 +47,13 @@ class Overlay {
     if (on.gaps) for (const z of a.gaps) rect(z, z.session ? soft : z.side === 1 ? up : down, 0.05, z.session ? "Overnight gap" : `Gap, ${z.state}`, [2, 3]);
   }
   lines(g, { width, height }) {
-    const { a, on, draw, half, tool, mine } = this.s; if (!a) return;
+    const { a, on, draw, half } = this.s; if (!a) return;
     this.used = []; g.lineWidth = 1;
     const up = color("--up"), down = color("--down"), soft = color("--soft"), ink = color("--ink"), warn = color("--warn");
     const seg = (x1, y1, x2, y2, c, dash = [], w = 1) => { if ([x1, y1, x2, y2].some((v) => v == null)) return; g.save(); g.strokeStyle = c; g.lineWidth = w; g.setLineDash(dash); g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); g.restore(); };
     const plan = (name, p, c, dash) => { const y = this.y(p); if (y == null || y < 0 || y > height) return; seg(0, y, width, y, c, dash); this.say(g, `${name} ${price(p)}`, 12, y, c); };
     if (on.plans) {
       for (const s of a.signals.filter((x) => !x.done)) { const w = s.side === 1 ? "Buy" : "Sell"; plan(`${w} entry`, s.plan.entry, ink, []); plan(`${w} stop`, s.plan.stop, warn, [6, 4]); plan("Target 1", s.plan.t1, soft, [6, 4]); plan("Target 2", s.plan.t2, soft, [6, 4]); }
-      for (const p of mine || []) { plan(`My ${p.side.toLowerCase()} on CoinSwitch`, p.entry, color("--accent"), [1, 3]); if (p.liquidation) plan("My liquidation", p.liquidation, warn, [1, 3]); }
-      for (const o of this.s.orders || []) if (o.price) plan(`My ${o.side.toLowerCase()} order`, o.price, color("--accent"), [8, 3]);
     }
     if (on.liquidity) {
       for (const v of a.liquidity) { const y = this.y(v.price), x = Math.max(0, this.x(v.from) ?? 0); seg(x, y, width, y, fade(soft, 0.9), [3, 4]); if (y != null) this.tags.push([v.source === "swing" ? `Liquidity ${v.kind === "H" ? "above" : "below"}` : `${v.source[0].toUpperCase()}${v.source.slice(1)} ${v.kind === "H" ? "high" : "low"}`, y]); }
@@ -85,7 +83,7 @@ export async function show(place, [market, symbol, tf, extra]) {
   tf = st.timeframes.includes(tf) ? tf : "1h";
   const demo = extra === "demo";
   if (!demo) keep.set("chart", [market, symbol, tf]);
-  const s = { on: { ...START, ...keep.get("layers", {}) }, draw: [], half: null, tool: null, a: null, data: [], mine: [], note: "" };
+  const s = { on: { ...START, ...keep.get("layers", {}) }, draw: [], half: null, tool: null, a: null, data: [], note: "" };
   const q = `market=${market}&symbol=${encodeURIComponent(symbol)}&tf=${tf}${demo ? "&demo=true" : ""}`, to = (m, x, t) => (location.hash = `#/chart/${m}/${encodeURIComponent(x)}/${t}${demo ? "/demo" : ""}`);
   const zone = { india: "Asia/Kolkata", us: "America/New_York" }[market];
   const plot = el("div", { className: "canvas" }), legend = el("div", { className: "legend" }), now = el("strong", { className: "now" }), moved = el("span", { className: "muted" }), state = el("span", {}, badge("Loading")), body = el("div", {}), pops = {};
@@ -168,7 +166,7 @@ export async function show(place, [market, symbol, tf, extra]) {
       s.draw.length ? el("ul", {}, s.draw.map((d, i) => el("li", {}, `${TOOLS.find((t) => t[0] === d.type)[1]}${d.text ? `: ${d.text}` : ""} at ${price(d.a.p)} `, button("Remove", async () => { s.draw.splice(i, 1); await store(); over.redraw(); shut(); })))) : muted("No drawings yet.")];
   }
   function layers() {
-    return [el("h2", {}, "Show on the chart"), LAYERS.map(([k, n, why]) => { const i = el("input", { type: "checkbox", checked: !!s.on[k], onchange: () => { s.on[k] = +i.checked; keep.set("layers", s.on); if (s.a) build(); } }); return el("label", { className: "tick" }, i, el("span", {}, n, why && el("br"), why && el("small", {}, why))); })];
+    return [el("h2", {}, "Show on the chart"), el("p", { style: "margin:0 0 6px" }, link("What do these mean?", "#/learn", "")), LAYERS.map(([k, n, why]) => { const i = el("input", { type: "checkbox", checked: !!s.on[k], onchange: () => { s.on[k] = +i.checked; keep.set("layers", s.on); if (s.a) build(); } }); return el("label", { className: "tick" }, i, el("span", {}, n, why && el("br"), why && el("small", {}, why))); })];
   }
   function alerter() {
     const p = el("input", { type: "number", step: "any", value: s.a ? Number(s.a.price.toPrecision(6)) : "" }), side = select([["above", "rises above"], ["below", "falls below"]], "above");
@@ -183,7 +181,7 @@ export async function show(place, [market, symbol, tf, extra]) {
   function signal() {
     const a = s.a, d = a.decision, p = d.plan, live = a.signals.filter((x) => !x.done), good = d.parts.filter((x) => x[2] && x[1] / x[2] >= 0.6), bad = d.parts.filter((x) => !x[2] || x[1] / x[2] <= 0.3), no = d.decision === "NO TRADE", w = d.side === 1 ? "buy" : "sell";
     const sim = d.similar || a.similar, facts = (list) => el("ul", {}, list.map((x) => el("li", {}, el("b", {}, `${x[0]}: `), x[3], ".")));
-    const out = [verdict(d, el("div", { className: "hero" }, call(d.decision)), pull(d.scores.buy, d.scores.sell, st.params.find((x) => x.name === "gate.min_score").value), muted("These scores count agreeing conditions. They are NOT a probability of winning."), muted(`Decided when the candle closed at ${when(d.time)}. Data: ${a.label}, ${a.source}.`),
+    const out = [verdict(d, el("div", { className: "hero" }, call(d.decision)), pull(d.scores.buy, d.scores.sell, st.params.find((x) => x.name === "gate.min_score").value), muted("These scores count agreeing conditions. They are NOT a probability of winning. ", link("Learn the words", "#/learn/score", "")), muted(`Decided when the candle closed at ${when(d.time)}. Data: ${a.label}, ${a.source}.`),
       no ? [el("ul", { className: "fails" }, d.fails.map(([t, x]) => el("li", {}, el("b", {}, `${t}. `), x)))] : [
         el("div", { className: "levels" }, ["Setup", SETUPS[d.setup], "Entry zone", `${price(Math.min(p.entry, p.entry_far))} to ${price(Math.max(p.entry, p.entry_far))}`, "Stop loss", price(p.stop), "Target 1", `${price(p.t1)} (${p.rr.toFixed(1)}R)`, "Target 2", `${price(p.t2)} (${p.rr2.toFixed(1)}R)`, "Reward to risk", `${p.rr.toFixed(2)} to 1, or ${p.rr_net.toFixed(2)} after costs`].map((x) => el("span", {}, x))),
         el("h3", {}, "This idea is wrong if"), el("p", {}, `A candle closes ${d.side === 1 ? "below" : "above"} ${price(p.stop)}, or structure turns ${d.side === 1 ? "down" : "up"}, before entry. The entry stays valid for 3 candles.`),
@@ -194,16 +192,9 @@ export async function show(place, [market, symbol, tf, extra]) {
       [el("p", {}, `${sim.trades} trades with a score of ${sim.band}. ${sim.enough ? `Won ${sim.win_rate.toFixed(0)}% (likely range ${sim.win_low.toFixed(0)} to ${sim.win_high.toFixed(0)}%), average ${rText(sim.average_r)}, profit factor ${sim.profit_factor?.toFixed(2) ?? NA}.` : "Too few to judge."}`), muted("Locked test data only, costs included.")]));
     if (live.length) out.push(box("Signals still running", live.map((x) => el("p", {}, call(x.decision), ` from ${when(x.time)}. Entry ${price(x.plan.entry)}, stop ${price(x.plan.stop)}. `, x.events.length ? x.events.map((e) => e.event).join(", ") : "Waiting for entry"))));
     out.push(box("Market", chips(a.trends), market === "crypto" && el("p", {}, a.funding == null ? "Funding: not available from this source." : `Funding ${(a.funding * 100).toFixed(4)}% per period. ${a.funding > 0 ? "Longs pay shorts." : "Shorts pay longs."}`), market === "crypto" && el("p", {}, a.oi ? `Open interest is ${a.oi.text}.` : "Open interest: not available from this source."), market === "crypto" && muted("Liquidations: not available from this source."), !a.has_volume && muted("This index has no volume of its own, so volume is left out of the score."), muted(a.hours, ". ", a.label_why, ".")));
-    out.push(mineBox());
     return out;
   }
   const verdict = (d, ...rest) => el("section", { className: `call ${d.decision === "BUY" ? "up" : d.decision === "SELL" ? "down" : ""}` }, ...rest);
-  function mineBox() {
-    const c = s.coin, list = s.mine || [];
-    if (!st.keys.COINSWITCH_API_KEY) return market === "crypto" ? box("Your CoinSwitch account", muted("Connect it to see your own position on this chart."), link("Connect", "#/portfolio")) : "";
-    if (market !== "crypto") return "";
-    return box("Your CoinSwitch account", s.mineError ? note(s.mineError) : !c && !list.length && !s.orders?.length ? muted(`You hold no ${symbol.replace("USDT", "")} there.`) : [c && el("p", {}, `You hold ${fmt(c.quantity, { maximumFractionDigits: 8 })} ${c.currency}, worth ${inr(c.value)}. `, mark(c.pnl, inr)), list.map((p) => el("p", {}, `${p.side === "LONG" ? "Long" : "Short"} future, ${fmt(p.leverage)}×, entry ${price(p.entry)}. `, mark(p.pnl, usdt), p.liquidation ? ` Liquidation ${price(p.liquidation)}.` : "")), (s.orders || []).map((o) => el("p", {}, `Open ${o.side.toLowerCase()} order: ${fmt(o.quantity, { maximumFractionDigits: 8 })} at ${price(o.price)}.`))]);
-  }
   function explain() {
     const place2 = el("div", {}, busy("Writing the explanation…"));
     load(`/api/insight?${q}`).then((x) => {
@@ -214,22 +205,20 @@ export async function show(place, [market, symbol, tf, extra]) {
   }
   function riskForm() {
     const a = s.a, d = a.decision, p = d.plan, n = (v) => el("input", { type: "number", step: "any", value: v }), r = (v) => Number(v.toPrecision(7));
-    const f = { side: select([["1", "Buy"], ["-1", "Sell"]], String(d.side)), entry: n(r(p.entry)), stop: n(r(p.stop)), t1: n(r(p.t1)), t2: n(r(p.t2)), account: n(st.choices.account[market]), risk: n(st.params.find((x) => x.name === "risk.risk_pct").value), leverage: n(market === "crypto" ? st.choices.leverage : 1) }, out = el("div", {}), why = el("textarea", { rows: 2, placeholder: "Why this trade? Saved in your journal" });
-    let size = 0, asked = 0;
+    const f = { side: select([["1", "Buy"], ["-1", "Sell"]], String(d.side)), entry: n(r(p.entry)), stop: n(r(p.stop)), t1: n(r(p.t1)), account: n(st.choices.account[market]), risk: n(st.params.find((x) => x.name === "risk.risk_pct").value), leverage: n(market === "crypto" ? st.choices.leverage : 1) }, out = el("div", {});
+    let asked = 0;
     const work = async () => {
       const mine = ++asked;
       try {
         const x = await load(`/api/size?market=${market}&symbol=${encodeURIComponent(symbol)}&side=${f.side.value}&entry=${f.entry.value}&stop=${f.stop.value}&target=${f.t1.value}&account=${f.account.value}&risk_pct=${f.risk.value}&leverage=${f.leverage.value || 1}`);
         if (mine !== asked) return;                         // a newer number was typed meanwhile
-        size = x.size;
-        fill(out, el("div", { className: "tiles" }, tile("Size", fmt(x.size, { maximumFractionDigits: 6 }), market === "crypto" ? symbol.replace("USDT", "") : "shares or units"), tile("Loss if stopped", money[market](x.loss), "costs included"), tile("Gain at target 1", money[market](x.gain), "after costs"), tile("Position value", money[market](x.value)), market === "crypto" && tile("Margin needed", money[market](x.margin)), x.liquidation && tile("Liquidation, estimate", price(x.liquidation))), ...x.warnings.map((w) => note(w)));
-      } catch (e) { if (mine === asked) { size = 0; fill(out, note(e.message)); } }
+        fill(out, el("div", { className: "tiles" }, tile("Size", fmt(x.size, { maximumFractionDigits: 6 }), market === "crypto" ? symbol.replace("USDT", "") : "shares or units"), tile("Loss if stopped", money[market](x.loss), "costs included"), tile("Gain at target", money[market](x.gain), "after costs"), tile("Position value", money[market](x.value)), market === "crypto" && tile("Margin needed", money[market](x.margin)), x.liquidation && tile("Liquidation, estimate", price(x.liquidation))), ...x.warnings.map((w) => note(w)));
+      } catch (e) { if (mine === asked) fill(out, note(e.message)); }
     };
     for (const i of Object.values(f)) i.oninput = work;
     work();
-    const go = (now) => async () => { if (demo) throw new Error("Paper trades are off for made-up prices."); if (!size) throw new Error("Fix the size first."); await send("/api/paper", { market, symbol, tf, size, market_entry: now, note: why.value, plan: { side: +f.side.value, entry: +f.entry.value, stop: +f.stop.value, t1: +f.t1.value, t2: +f.t2.value } }); toast("Paper trade opened. No real money is involved.", false, "#/paper"); };
-    return [box("Position size", muted(d.decision === "NO TRADE" ? "The rules say NO TRADE right now. These numbers are only a starting point for your own calculation." : "Filled in from the signal. You can change every number."), el("div", { className: "fields" }, field("Direction", f.side), field("Entry", f.entry), field("Stop loss", f.stop), field("Target 1", f.t1), field("Target 2", f.t2), field("Account", f.account), field("Risk %", f.risk), market === "crypto" && field("Leverage", f.leverage)),
-      market === "crypto" && s.wallet != null && el("div", { className: "actions" }, button(`Use my CoinSwitch balance (${usdt(s.wallet)})`, () => { f.account.value = s.wallet; return work(); })), out), box("Paper trade", muted("Practice only. This app cannot place real orders."), why, el("div", { className: "actions" }, button("Enter now at this price", go(true), { className: "main" }), button("Wait for the entry price", go(false))))];
+    return [box("Position size", muted(d.decision === "NO TRADE" ? "The rules say NO TRADE right now. These numbers are only a starting point for your own calculation." : "Filled in from the signal. You can change every number."), el("div", { className: "fields" }, field("Direction", f.side), field("Entry", f.entry), field("Stop loss", f.stop), field("Target", f.t1), field("Account", f.account), field("Risk %", f.risk), market === "crypto" && field("Leverage", f.leverage)),
+out, muted("This is a calculator. The app cannot place orders."))];
   }
 
   /* data */
@@ -237,15 +226,6 @@ export async function show(place, [market, symbol, tf, extra]) {
     const a = await load(`/api/chart?${q}`); if (gone) return;
     s.a = a; s.data = a.forming ? [...a.candles, a.forming.slice(0, 6)] : a.candles; s.time = a.decision.time;
     fill(state, badge(a.label, a.label_why)); ticker(a.price, a.label, a.asked); build(); if (tab !== "Risk") panel();
-  }
-  async function account() {
-    if (market !== "crypto" || demo || !st.keys.COINSWITCH_API_KEY) return;
-    try {
-      const p = await load("/api/portfolio"); if (gone) return;
-      s.mineError = p.spot && !p.spot.ok && !p.futures.ok ? p.spot.message : p.message;
-      s.coin = p.spot?.ok ? p.spot.holdings.find((h) => h.currency + "USDT" === symbol) : null; s.mine = p.futures?.ok ? p.futures.positions.filter((x) => x.symbol === symbol) : []; s.wallet = p.futures?.ok ? p.futures.wallet_available : null; s.orders = p.orders?.ok ? p.orders.list.filter((o) => o.symbol.replace("/", "") === symbol) : [];
-    } catch (e) { s.mineError = e.message; }
-    over?.redraw(); if (tab === "Signal") panel();
   }
   let ticking = false, wait = 1;
   async function tick() {
@@ -258,7 +238,7 @@ export async function show(place, [market, symbol, tf, extra]) {
       if (t.forming) { const c = t.forming; s.data.at(-1)[0] === c[0] ? (s.data[s.data.length - 1] = c) : s.data.push(c); s.a.price = c[4]; candles.update(bar(c)); volume?.update(vol(c)); ticker(c[4], t.label, t.asked); if (!pointing) hover({}); }
     } catch (e) { fill(state, badge("STALE", e.message)); } finally { ticking = false; }
   }
-  try { s.draw = demo ? [] : await load(`/api/drawings?market=${market}&symbol=${encodeURIComponent(symbol)}`); await read(); account(); } catch (e) {
+  try { s.draw = demo ? [] : await load(`/api/drawings?market=${market}&symbol=${encodeURIComponent(symbol)}`); await read(); } catch (e) {
     fill(state, badge("NO DATA"));
     const fix = e.code === "blocked" ? button("Use Binance spot prices instead", async () => { await send("/api/settings", { crypto_source: "binance-spot" }); await status(true); show(place, [market, symbol, tf]); }) : e.code === "no_key" || e.code === "refused" ? link("Set up this market", "#/settings") : button("Try again", () => show(place, [market, symbol, tf]));
     fill(body, box("No prices", note(e.message), el("div", { className: "actions" }, fix, link("See it with made-up prices", `#/chart/${market}/${encodeURIComponent(symbol)}/${tf}/demo`))));
@@ -267,6 +247,5 @@ export async function show(place, [market, symbol, tf, extra]) {
   timer = setTimeout(again, 1000);
   const wake = () => { if (!document.hidden) tick(); };
   document.addEventListener("visibilitychange", wake);
-  const mineTimer = setInterval(() => !document.hidden && account(), 30000);
-  return () => { gone = true; clearTimeout(timer); clearInterval(mineTimer); document.removeEventListener("visibilitychange", wake); chart?.remove(); };
+  return () => { gone = true; clearTimeout(timer); document.removeEventListener("visibilitychange", wake); chart?.remove(); };
 }

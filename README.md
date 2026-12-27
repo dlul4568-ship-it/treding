@@ -1,8 +1,8 @@
 # Trading Analyst
 
-Chart analysis, signals, backtests, paper trading and your CoinSwitch portfolio in one app, on your own computer or your own server.
+Chart analysis, signals, backtests and simple lessons in one app, on your own computer or your own server.
 
-**It never places orders and does not promise profit.** On past BTC, ETH and SOL prices the default signal rules showed **no edge after costs** (details below). Use it to learn, analyse and practise, not as a reason to trade real money.
+**It never places orders and does not promise profit.** On past BTC, ETH and SOL prices the default signal rules showed **no edge after costs** (details below). Use it to learn and analyse, not as a reason to trade real money.
 
 ## Install and start
 
@@ -30,9 +30,7 @@ Your browser opens http://127.0.0.1:8000. Crypto charts work straight away. To s
 
 ## Add your accounts (all optional)
 
-**CoinSwitch:** open the CoinSwitch screen in the app, paste both keys and press Connect. They are kept in `data/keys.env` on this computer.
-
-The other keys go in the file named `.env`. The first start makes it. Open it from a second terminal in the same folder. Windows:
+Crypto needs no key. Keys for other services go in the file named `.env`. The first start makes it. Open it from a second terminal in the same folder. Windows:
 
 ```powershell
 notepad .env
@@ -48,33 +46,29 @@ Paste each key after its `=` sign, save, and refresh the page. No restart is nee
 
 | For | What to do | Names in `.env` |
 |---|---|---|
-| **CoinSwitch portfolio** | CoinSwitch PRO, Profile, API Trading, generate a key pair. Both are shown once, and a new pair cancels the old one | Use the form in the app |
 | **Indian markets** | Create the free read-only [Analytics Token](https://upstox.com/developer/api-documentation/analytics-token/) in Upstox (needs an Upstox account) | `UPSTOX_TOKEN` |
 | **US markets**, 15 minutes old | Create a free key pair in [Alpaca](https://alpaca.markets) | `ALPACA_KEY`, `ALPACA_SECRET` |
 | **Telegram alerts** | In Telegram, message @BotFather, send `/newbot` and copy the token. Send your new bot any message, then get your chat ID, for example from @userinfobot. Then switch alerts on in Settings | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` |
 | **AI wording** | Optional and paid. The app explains charts without it | `ANTHROPIC_API_KEY` |
 
-CoinSwitch's documentation mentions no read-only keys, so treat that key as able to trade. This app can only read with it.
-
 **Updating from an older version:** stop the app, then unzip the new version over the old folder and choose to replace the files. Your keys (`.env`) and records (`data`) are not in the zip, so they stay. If your computer makes a second folder instead, copy `.env` and `data` from the old one.
+
+**Coming from version 1.5 or older:** the CoinSwitch connection and paper trading are gone. If you connected CoinSwitch, delete the file `data/keys.env` and the two `COINSWITCH` lines in `.env`, and delete the key pair in CoinSwitch PRO if nothing else uses it.
 
 ## Use it
 
 | Screen | What it does |
 |---|---|
-| **Home** | Your CoinSwitch result, running signals and every watched market |
+| **Home** | Your first watched market, running signals and every other watched market |
 | **Chart** | Live price every second, with automatic zones. The list beside LIVE switches between bars, candles and hollow candles. **Layers** switches each drawing or indicator on and off, **Draw** has five tools, **Alert** sets a price alert. The panel shows the signal, a plain-English explanation and the risk calculator |
 | **Scanner** | All watched symbols and timeframes, with filters. The signal log is here too |
 | **Backtest** | Tests the rules on years of history and says plainly whether they had an edge |
-| **Paper** | Practice trades and your journal |
-| **CoinSwitch** | Your overall profit or loss, open orders, futures and coins. Open a coin to see what the chart analysis says about it |
+| **Learn** | What gap, part filled, sweep, BOS, CHoCH, order block and every other word means, with drawings |
 | **Settings** | Connections, watchlist, costs, alerts, colours and every rule |
 
-**Try this first:** open Chart, choose BTCUSDT and 1h, read the Signal tab, then Explain. Open Risk and choose "Enter now at this price" to make a practice trade.
+**Try this first:** open Chart, choose BTCUSDT and 1h, read the Signal tab, then Explain. Look up any word you do not know in **Learn**.
 
 **Install it as an app:** in Chrome or Edge, use the install icon in the address bar. `start.py` must still be running.
-
-**If CoinSwitch coins, orders or positions are missing:** on the CoinSwitch screen press **Check connection**. It shows what CoinSwitch answers to each request, in CoinSwitch's own words. The report under it holds only field names and counts, so it is safe to send to someone who helps you.
 
 **If crypto prices do not load:** Binance futures may be blocked where you are. The page then offers Binance's public spot prices instead.
 
@@ -100,23 +94,9 @@ Default rules, Binance spot prices up to 27 December 2026, 0.07% cost per side, 
 
 1R is the money risked on one trade. The rules are strict and rarely signal, so there are far too few trades to prove anything. The one good row rests on seven trades.
 
-## Portfolio numbers
-
-| Shown | How it is worked out |
-|---|---|
-| Coins, profit or loss | CoinSwitch's current value minus what you invested, buying fees included. Before selling fees, TDS and income tax |
-| Not available | CoinSwitch has no reliable buy price or no price for that coin. It is left out of the profit total, never counted as zero |
-| Futures, open positions | (mark price - entry price) x size, reversed for shorts, in USDT. You are told if CoinSwitch reports something different |
-| Closed futures | Money received minus money paid in your own trades of the last 90 days, after trading fees. If a trade began earlier, CoinSwitch's own result is used and the symbol is named as approximate. No funding payments |
-| Coins you sold | Money received minus what those coins cost, before fees. Counted only when your order list matches what you hold now, otherwise the coin is named and left out |
-| Overall profit or loss | The four parts above in rupees. Futures are changed at CoinSwitch's current USDT price. If a part cannot be read, the page says the total is incomplete |
-| Open orders | Coin limit orders, and futures orders placed in the last 28 days |
-
-The overall figure is an estimate, not a tax statement. It leaves out selling fees, TDS, income tax, funding payments and older futures trades, and CoinSwitch's list of finished orders stops at the latest 500.
-
 ## Limits
 
-- **Not tested with real accounts:** CoinSwitch, Upstox, Alpaca, Telegram and Claude were built from their documentation. Binance futures refuses the place where this was built, so its connection was tested against its documented format only. Live prices were tested with OKX and Binance spot.
+- **Not tested with real accounts:** Upstox, Alpaca, Telegram and Claude were built from their documentation. Binance futures refuses the place where this was built, so its connection was tested against its documented format only. Live prices were tested with OKX and Binance spot.
 - **On your computer it is reachable only from that computer.** For your phone, use the server version in `docs/4-hosting.md`.
 - **Liquidations are not shown,** because these sources do not offer them in the way this app reads data.
 - **Costs are estimates.** Check your broker's charges and change them in Settings.
@@ -129,9 +109,10 @@ The overall figure is an estimate, not a tax statement. It leaves out selling fe
 |---|---|
 | `docs/1-architecture.md` | How it is built and why |
 | `docs/2-data-sources.md` | Data, costs and licences |
+| The **Learn** screen | Every word and drawing in simple English, with pictures |
 | `docs/3-signal-rules.md` | Exact rules for zones, signals, backtests and risk |
 | `docs/4-hosting.md` | Putting it on a server |
-| `data/app.db` | Your signals, paper trades and settings. Made on first start. Back this up |
+| `data/app.db` | Your signals, drawings and settings. Made on first start. Back this up |
 
 Run the tests (after the first start), Mac or Linux:
 

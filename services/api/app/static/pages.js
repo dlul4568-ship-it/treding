@@ -1,6 +1,6 @@
-/* Home, scanner, backtest, signal log, paper trading and settings. */
+/* Home, scanner, backtest, signal log and settings. */
 import * as LWC from "/static/vendor/lightweight-charts.mjs";
-import { el, fill, load, send, keep, status, color, price, fmt, usdt, inr, pct, rText, when, trend, call, badge, tile, note, muted, box, button, link, field, select, table, toast, busy, problem, mark, move, money, spark, chips, pull, result, row, cell, SETUPS, MARKETS, NA } from "/static/core.js";
+import { el, fill, load, send, keep, status, color, price, fmt, rText, when, trend, call, badge, tile, note, muted, box, button, link, field, select, table, toast, busy, problem, mark, move, money, spark, chips, pull, result, row, cell, SETUPS, MARKETS, NA } from "/static/core.js";
 
 const short = (x) => x.split("|").pop();
 const to = (r) => `#/chart/${r.market}/${encodeURIComponent(r.symbol)}/${r.tf}`;
@@ -9,44 +9,48 @@ const every = (ms, act) => { const t = setInterval(() => !document.hidden && act
 const top = (title, ...rest) => el("header", { className: "bar" }, el("h1", {}, title), ...rest);
 
 export async function home(place) {
-  const body = el("div", {}, busy("Reading the markets…")), mine = el("div", {}), act = el("div", {});
+  const body = el("div", {}, busy("Reading the markets…")), lead = el("div", {}, face("", busy("Reading the markets…"))), act = el("div", {});
   const hour = new Date().getHours(), hello = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
-  fill(place, top(hello, el("span", { className: "muted" }, new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" }))), el("div", { className: "split" }, mine, act), body);
-  let live = {};
+  fill(place, top(hello, el("span", { className: "muted" }, new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" }))), el("div", { className: "split" }, lead, act), body);
+  let live = {}, before = {};
+  const now = (r) => live[r.market]?.[r.symbol] ?? r.price, change = (r) => (r.was ? 100 * (now(r) / r.was - 1) : null);
   /* Only the numbers change, so the cards do not flicker. */
   async function tick() {
     live = (await load("/api/prices")).prices;
-    for (const node of body.querySelectorAll("[data-price]")) { const [m, x] = node.dataset.price.split("|"), v = live[m]?.[x]; if (v != null) node.textContent = price(v); }
-    for (const node of body.querySelectorAll("[data-move]")) { const [m, x] = node.dataset.move.split("|"), v = live[m]?.[x], was = +node.dataset.was; if (v != null && was) fill(node, move(100 * (v / was - 1))); }
+    for (const node of place.querySelectorAll("[data-price]")) {
+      const [m, x] = node.dataset.price.split("|"), v = live[m]?.[x], was = before[node.dataset.price]; if (v == null) continue;
+      node.textContent = price(v);
+      if (was != null && v !== was) { node.classList.remove("rise", "fall"); void node.offsetWidth; node.classList.add(v > was ? "rise" : "fall"); }
+    }
+    for (const node of place.querySelectorAll("[data-move]")) { const [m, x] = node.dataset.move.split("|"), v = live[m]?.[x], was = +node.dataset.was; if (v != null && was) fill(node, move(100 * (v / was - 1))); }
+    for (const [m, list] of Object.entries(live)) for (const [x, v] of Object.entries(list)) before[`${m}|${x}`] = v;
   }
+  const figure = (r, cls) => el("div", { className: cls, "data-price": `${r.market}|${r.symbol}` }, price(now(r))), moved = (r) => el("span", { "data-move": `${r.market}|${r.symbol}`, "data-was": r.was ?? "" }, move(change(r)));
   async function draw() {
-    const [st, o] = await Promise.all([status(), load("/api/overview")]), out = [];
+    const [st, o] = await Promise.all([status(), load("/api/overview")]), out = [], need = st.params.find((p) => p.name === "gate.min_score").value;
+    const best = (m, sym) => { const rows = o.rows.filter((r) => r.market === m && r.symbol === sym); return rows.find((x) => x.tf === "1h" && !x.error) || rows.find((x) => !x.error); };
+    const first = st.choices.watch.map(([m, x]) => best(m, x)).find(Boolean);
+    if (first) {
+      const way = first.was ? (now(first) >= first.was ? "up" : "down") : "";
+      fill(lead, face(`lead ${way}`, el("div", { className: "bar", style: "margin:0" }, el("h2", { style: "margin:0" }, short(first.symbol)), badge(first.label), el("span", { className: "grow" }), link("Open chart", to(first), "button main")), figure(first, "hero"), el("p", { style: "margin:0 0 12px;font-size:18px" }, moved(first), " in 24 hours"), chips(first.trends),
+        el("div", { className: "bar", style: "margin:16px 0 0" }, el("span", {}, `On ${first.tf}: `, call(first.decision)), link("What does this mean?", "#/learn/no-trade", "")), pull(first.scores.buy, first.scores.sell, need), spark(first.spark, way)));
+    }
     fill(act, box("Signals running now", o.active.length ? el("ul", { className: "rows" }, o.active.map((s) => row(`act-${s.id}`, [cell(`${short(s.symbol)} ${s.tf}`, SETUPS[s.setup]), cell(price(s.plan.entry), "entry", true), cell(call(s.decision), s.events.at(-1)?.event || "waiting for entry", true)],
       [["Stop", price(s.plan.stop)], ["Target 1", price(s.plan.t1)], ["Target 2", price(s.plan.t2)], ["Score, not a chance of winning", `${s.score.toFixed(0)} of 100`], ["Signal time", when(s.time)], ["Chart", link("Open chart", to(s), "")]])))
-      : [el("p", {}, "None. That is normal: the rules say NO TRADE most of the time."), el("div", { className: "actions" }, link("Open the scanner", "#/scanner"), link("Past signals", "#/signals"))]));
+      : [el("p", {}, "None. That is normal: the rules say NO TRADE most of the time."), el("div", { className: "actions" }, link("Open the scanner", "#/scanner"), link("Past signals", "#/signals"))],
+      el("h3", {}, "New to charts?"), muted("The Learn tab explains every word and drawing used here, with pictures."), link("Start learning", "#/learn")));
     for (const m of Object.keys(MARKETS)) {
-      const info = st.markets[m], list = st.choices.watch.filter(([x]) => x === m); if (!list.length) continue;
-      const cards = list.map(([, sym]) => { const rows = o.rows.filter((r) => r.market === m && r.symbol === sym), r = rows.find((x) => x.tf === "1h" && !x.error) || rows.find((x) => !x.error), bad = rows.find((x) => x.error);
-        return el("a", { className: "card", href: `#/chart/${m}/${encodeURIComponent(sym)}/${r?.tf || "1h"}` }, el("div", { className: "top" }, el("b", {}, short(sym)), r ? badge(r.label) : ""), r ? [el("div", { className: "big", "data-price": `${m}|${sym}` }, price(live[m]?.[sym] ?? r.price)), el("span", { "data-move": `${m}|${sym}`, "data-was": r.was ?? "" }, move(r.was ? 100 * ((live[m]?.[sym] ?? r.price) / r.was - 1) : null)), chips(r.trends), spark(r.spark, r.was ? (r.price >= r.was ? "up" : "down") : "")] : bad ? el("p", { className: "muted" }, bad.error) : busy("Reading…")); });
+      const info = st.markets[m], list = st.choices.watch.filter(([x, y]) => x === m && !(first && first.market === m && first.symbol === y)); if (!list.length) continue;      // the first one is shown large above
+      const cards = list.map(([, sym]) => { const r = best(m, sym), bad = o.rows.find((x) => x.market === m && x.symbol === sym && x.error);
+        return el("a", { className: "card", href: `#/chart/${m}/${encodeURIComponent(sym)}/${r?.tf || "1h"}` }, el("div", { className: "top" }, el("b", {}, short(sym)), r ? badge(r.label) : ""), r ? [figure(r, "big"), moved(r), chips(r.trends), spark(r.spark, r.was ? (now(r) >= r.was ? "up" : "down") : "")] : bad ? el("p", { className: "muted" }, bad.error) : busy("Reading…")); });
       out.push(el("div", { className: "bar", style: "margin:20px 0 10px" }, el("h2", { style: "margin:0" }, MARKETS[m]), el("span", { className: "muted" }, `${info.text}. ${info.source}`)), info.ready ? el("div", { className: "cards" }, cards) : box(null, el("p", {}, m === "india" ? "Add your free Upstox token to see Indian markets." : "Add your free Alpaca keys to see US markets."), el("div", { className: "actions" }, link("Set it up", "#/settings"), link("Try with made-up prices", `#/chart/${m}/${encodeURIComponent(list[0][1])}/1h/demo`))));
     }
     if (st.problem) out.push(note(`The background check had a problem: ${st.problem}`));
     fill(body, ...out);
   }
-  async function account() {
-    const st = await status();
-    if (!st.keys.COINSWITCH_API_KEY) return fill(mine, face("", el("h2", {}, "Your CoinSwitch account"), el("div", { className: "hero", style: "font-size:34px" }, "See your profit beside the analysis"), el("p", {}, "Connect CoinSwitch to see your coins, orders and futures here. It is read only."), el("div", { className: "actions" }, link("Connect CoinSwitch", "#/portfolio", "button main"), link("See an example", "#/portfolio/demo"))));
-    try {
-      const p = await load("/api/portfolio"), whole = el("div", { className: "hero" }, busy("Adding up…"));
-      fill(mine, face("", el("h2", {}, "Overall profit or loss on CoinSwitch"), p.spot && whole, !p.spot ? note(p.message) : el("div", { className: "tiles" }, p.spot.ok ? [tile("Coins, profit or loss", mark(p.spot.pnl, inr), p.spot.pnl_pct == null ? null : `${pct(p.spot.pnl_pct)} of money invested`), tile("Coins are worth", inr(p.spot.value))] : tile("Coins", NA, p.spot.message), p.futures.ok ? tile("Open futures", p.futures.positions.length ? mark(p.futures.pnl, usdt) : "None open") : tile("Futures", NA, p.futures.message), p.orders?.ok && tile("Open orders", fmt(p.orders.list.length))), el("div", { className: "actions" }, link("Open portfolio", "#/portfolio"))));
-      if (!p.spot) return;
-      const all = await load("/api/overall");
-      const r = result(all.ok ? all.total : null, inr); fill(whole, el("span", { className: `mark ${r.cls}` }, r.text)); whole.after(muted(all.ok ? (all.missing.length ? "Some parts are missing. Open the portfolio to see which." : "An estimate before some costs. Open the portfolio for details.") : "It could not be worked out right now.")); mine.firstChild.className = `result ${r.cls}`;
-    } catch (e) { fill(mine, box("Your CoinSwitch account", note(e.message))); }
-  }
-  account(); await draw(); tick().catch(() => {});
-  const a = every(10000, () => draw().catch(() => {})), b = every(2000, () => tick().catch(() => {})), c = every(60000, account);
-  return () => { a(); b(); c(); };
+  await draw(); tick().catch(() => {});
+  const a = every(10000, () => draw().catch(() => {})), b = every(2000, () => tick().catch(() => {}));
+  return () => { a(); b(); };
 }
 
 export async function scanner(place) {
@@ -106,21 +110,6 @@ export async function backtest(place, [market, symbol, tf]) {
   return () => { stop(); charted?.remove(); };
 }
 
-export async function paper(place) {
-  const body = el("div", {}); fill(place, top("Paper trading and journal", el("span", { className: "muted" }, "Practice only. No real orders.")), body); let typing = false;
-  async function draw() {
-    if (typing) return;
-    const d = await load("/api/paper"), now = d.trades.filter((t) => ["waiting", "open"].includes(t.status)), old = d.trades.filter((t) => !["waiting", "open"].includes(t.status)), ended = old.filter((t) => t.status === "closed"), rs = ended.map((t) => t.body.r);
-    const plan = (b) => [["Stop", price(b.plan.stop)], ["Target 1", price(b.plan.t1)], ["Target 2", price(b.plan.t2)], ["Size", fmt(b.size, { maximumFractionDigits: 6 })], ["Opened", when(b.opened)], ["Data", b.label], ["Why", b.note || "No note"], b.events.length > 0 && ["What happened", b.events.map((e) => `${e[1]} at ${price(e[2])}`).join(", ")]];
-    const name = (t) => cell(`${short(t.body.symbol)} ${t.body.tf}`, t.body.plan.side === 1 ? "▲ Buy" : "▼ Sell");
-    const learn = (t) => { const x = el("textarea", { rows: 2, value: t.body.lesson || "", placeholder: "What did you learn?", onfocus: () => (typing = true), onblur: () => (typing = false) }); return el("div", {}, x, button("Save", async () => { await send(`/api/paper/${t.id}/lesson`, { text: x.value }); toast("Saved in your journal."); })); };
-    fill(body, box("Today", el("div", { className: "tiles" }, Object.entries(d.limits).filter(([m]) => m === "crypto" || d.trades.some((t) => t.body.market === m)).map(([m, x]) => tile(`${MARKETS[m]}, result today`, mark(x.today, money[m]), `New trades stop after a loss of ${money[m](x.limit)}`)))),
-      box("Open", now.length ? el("ul", { className: "rows" }, now.map((t) => { const b = t.body, up = t.status === "open" && t.price && b.fill ? (t.price - b.fill) * b.plan.side * b.size * (b.left ?? 1) : null; return row(`p${t.id}`, [name(t), cell(price(b.fill ?? b.plan.entry), t.status === "open" ? "filled at" : "waiting for", true), cell(t.status === "open" ? mark(up, money[b.market]) : "Not filled yet", t.status === "open" ? "before costs" : "", true)], [...plan(b), ["", button(t.status === "open" ? "Close at current price" : "Cancel", async () => { await send(`/api/paper/${t.id}/close`); await draw(); })]]); })) : [el("p", {}, "No open paper trades."), muted("Open a chart, choose Risk, then “Enter now” or “Wait for the entry price”."), link("Open a chart", "#/chart")], now.length > 0 && muted("Stops and targets are checked each time a candle closes.")),
-      box("Journal", ended.length > 0 && el("div", { className: "tiles" }, tile("Closed trades", fmt(ended.length)), tile("Win rate", `${((100 * rs.filter((r) => r > 0).length) / rs.length).toFixed(0)}%`, rs.length < 30 ? "too few to judge" : null), tile("Average", rText(rs.reduce((a, b) => a + b, 0) / rs.length), "after costs")), old.length ? el("ul", { className: "rows" }, old.map((t) => row(`p${t.id}`, [name(t), cell(when(t.body.closed_at, { dateStyle: "medium" }), "", true), cell(t.status === "closed" ? mark(t.body.pnl, money[t.body.market]) : t.status === "expired" ? "Never filled" : "Cancelled", t.status === "closed" ? rText(t.body.r) : "", true)], [...plan(t.body), ["Lesson", learn(t)]]))) : muted("Finished trades appear here with your notes.")));
-  }
-  await draw(); return every(4000, () => draw().catch(() => {}));
-}
-
 export async function settings(place) {
   const st = await status(true), c = st.choices, save = async (x, text = "Saved.") => { await send("/api/settings", x); await status(true); toast(text); };
   const has = (k) => (st.keys[k] ? el("b", {}, "✓ Connected") : el("span", { className: "muted" }, "Not set")), num = (v) => el("input", { type: "number", step: "any", value: v }), tick = (text, on, act) => { const i = el("input", { type: "checkbox", checked: on, onchange: () => Promise.resolve(act(i.checked)).catch((e) => { i.checked = !i.checked; toast(e.message, true); }) }); return el("label", { className: "tick" }, i, text); };
@@ -132,11 +121,11 @@ export async function settings(place) {
   const groups = {}; for (const p of st.params) (groups[p.name.split(".")[0]] ||= []).push(p);
   const inputs = Object.fromEntries(st.params.map((p) => [p.name, num(p.value)])), title = { atr: "Candle size (ATR)", swing: "Swings", trend: "Trend", structure: "Structure", sr: "Support and resistance", ob: "Order blocks", liq: "Liquidity", fvg: "Fair value gaps", momentum: "Momentum", volume: "Volume", volatility: "Volatility", weights: "Score weights", crypto: "Funding", setup: "Setups, stops and targets", gate: "NO TRADE checks", backtest: "Backtest", risk: "Risk" };
   fill(place, top("Settings"),
-    box("Connections", muted("Connect CoinSwitch on its own screen. The other keys go in the file named .env, as README.md shows. Restart is not needed."), table(["Service", "Status", "What it gives you", "Names in .env"], [["CoinSwitch", has("COINSWITCH_API_KEY"), "Your portfolio, read only", el("code", {}, "COINSWITCH_API_KEY, COINSWITCH_SECRET_KEY")], ["Upstox", has("UPSTOX_TOKEN"), "Indian shares and indices. Use the read-only Analytics Token", el("code", {}, "UPSTOX_TOKEN")], ["Alpaca", has("ALPACA_KEY"), "US shares and ETFs, 15 minutes old", el("code", {}, "ALPACA_KEY, ALPACA_SECRET")], ["Telegram", has("TELEGRAM_BOT_TOKEN"), "Alerts on your phone", el("code", {}, "TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID")], ["Claude", has("ANTHROPIC_API_KEY"), "Optional AI wording. Paid by use", el("code", {}, "ANTHROPIC_API_KEY")]]),
+    box("Connections", muted("Crypto needs no key. Keys for other services go in the file named .env, or in your hosting platform's environment settings, as README.md shows."), table(["Service", "Status", "What it gives you", "Names in .env"], [["Upstox", has("UPSTOX_TOKEN"), "Indian shares and indices. Use the read-only Analytics Token", el("code", {}, "UPSTOX_TOKEN")], ["Alpaca", has("ALPACA_KEY"), "US shares and ETFs, 15 minutes old", el("code", {}, "ALPACA_KEY, ALPACA_SECRET")], ["Telegram", has("TELEGRAM_BOT_TOKEN"), "Alerts on your phone", el("code", {}, "TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID")], ["Claude", has("ANTHROPIC_API_KEY"), "Optional AI wording. Paid by use", el("code", {}, "ANTHROPIC_API_KEY")]]),
       el("div", { className: "fields" }, field("Crypto prices from", select([["binance", "Binance futures"], ["binance-spot", "Binance spot (no funding data)"], ["okx", "OKX futures"]], c.crypto_source, (v) => save({ crypto_source: v }, "Source changed.")), "OKX lists India as restricted. Use only a source that serves your country."))),
     box("Alerts", el("div", { className: "actions" }, button("Allow browser alerts", async () => { if (!("Notification" in globalThis)) throw new Error("This browser has no notifications."); const p = await Notification.requestPermission(); toast(p === "granted" ? "Browser alerts are on while the app is running." : "Browser alerts are blocked. Allow them in the browser's site settings."); }), button("Send a Telegram test", async () => { await send("/api/telegram-test"); toast("Test sent."); })), tick("Send alerts to Telegram", c.telegram, (v) => save({ telegram: v })), el("h3", {}, "Price alerts"), alerts),
     box("Watchlist", watch, el("div", { className: "fields" }, field("Market", market), field("Symbol", sym, "Other Indian shares: NSE_EQ| and the ISIN"), button("Add", async () => { if (!sym.value.trim()) throw new Error("Type a symbol first."); c.watch.push([market.value, sym.value.trim()]); try { await save({ watch: c.watch }); } catch (e) { c.watch.pop(); throw e; } sym.value = ""; c.watch = (await status(true)).choices.watch; listWatch(); })), el("h3", {}, "Timeframes to scan"), el("div", { className: "actions" }, st.timeframes.map((t) => tick(t, c.scan.includes(t), (on) => { c.scan = on ? [...c.scan, t] : c.scan.filter((x) => x !== t); return save({ scan: c.scan }); })))),
-    box("Account and costs", muted("Used for position size, paper trades and backtests. Costs are fees plus slippage for each side, in percent. They are estimates: check your broker's current charges."), el("div", { className: "fields" }, Object.entries(MARKETS).flatMap(([m, n]) => [field(`${n} account`, acc[m]), field(`${n} cost per side %`, cost[m])]), field("Default leverage, crypto", lev), field("Maintenance margin %", mmr, "Look it up for your position size")), button("Save", () => save({ account: Object.fromEntries(Object.entries(acc).map(([m, i]) => [m, +i.value])), cost: Object.fromEntries(Object.entries(cost).map(([m, i]) => [m, +i.value])), leverage: +lev.value, mmr: +mmr.value }), { className: "main" })),
+    box("Account and costs", muted("Used for position size and backtests. Costs are fees plus slippage for each side, in percent. They are estimates: check your broker's current charges."), el("div", { className: "fields" }, Object.entries(MARKETS).flatMap(([m, n]) => [field(`${n} account`, acc[m]), field(`${n} cost per side %`, cost[m])]), field("Default leverage, crypto", lev), field("Maintenance margin %", mmr, "Look it up for your position size")), button("Save", () => save({ account: Object.fromEntries(Object.entries(acc).map(([m, i]) => [m, +i.value])), cost: Object.fromEntries(Object.entries(cost).map(([m, i]) => [m, +i.value])), leverage: +lev.value, mmr: +mmr.value }), { className: "main" })),
     box("Look", el("div", { className: "fields" }, field("Theme", select([["dark", "Dark"], ["light", "Light"]], keep.get("look", "dark"), (v) => look("look", v))), field("Up and down colours", select([["blue", "Blue and orange"], ["green", "Green and red"]], keep.get("colours", "blue"), (v) => look("colours", v))))),
     st.hosted && box("Sign-in", (() => {
       const out = el("div", { className: "actions" }, button("Sign out", async () => { await send("/api/logout"); location.reload(); }));
@@ -144,7 +133,7 @@ export async function settings(place) {
       const user = el("input", { value: st.user, autocomplete: "username", autocapitalize: "none", spellcheck: false }), old = el("input", { type: "password", autocomplete: "current-password" }), fresh = el("input", { type: "password", autocomplete: "new-password" });
       return [el("div", { className: "fields" }, field("ID", user), field("New password", fresh, "12 characters or more. Leave empty to keep it"), field("Current password", old), button("Save sign-in", async () => { await send("/api/password", { user: user.value, old: old.value, new: fresh.value }); old.value = fresh.value = ""; toast("Saved. Other devices were signed out."); })), out];
     })()),
-    st.platform && note("Free hosting forgets what is saved here when it restarts: watchlist, paper trades, alerts and keys typed into the app. Put your CoinSwitch keys in the platform's environment settings, where they stay."),
+    st.platform && note("Free hosting forgets what is saved here when it restarts: your watchlist, drawings, alerts, rule changes and the signal log."),
     box("AI wording", muted("Off: the explanation is written by fixed rules. On: Claude words the same facts, and any text with a number that is not in the facts is thrown away. The facts are sent to Anthropic, which keeps them for 30 days. It stays off for Binance prices, because Binance's data terms do not allow that."), tick("Use Claude to word explanations", c.ai, (v) => { if (v && !st.keys.ANTHROPIC_API_KEY) throw new Error("Add ANTHROPIC_API_KEY to the .env file first."); return save({ ai: v }); })),
     box("Rules", muted(`App version ${st.version}. Rules version ${st.rules}. Every value can be changed. Changing them until a backtest looks good usually makes the future worse, not better.`), Object.entries(groups).map(([g, list]) => el("details", {}, el("summary", {}, title[g] || g), el("div", { className: "fields" }, list.map((p) => field(p.label, inputs[p.name], `${p.min} to ${p.max}. Default ${p.default}`))))), el("div", { className: "actions" }, button("Save rules", () => save({ params: Object.fromEntries(Object.entries(inputs).map(([k, i]) => [k, +i.value])) }, "Rules saved. New signals use them. Old signals stay as they were."), { className: "main" }), button("Back to defaults", async () => { await save({ params: {} }, "Defaults restored."); dispatchEvent(new Event("restyle")); }))),
     Object.values(st.markets).some((m) => !m.calendar_ok) ? note("The holiday table does not cover this year yet. Update config/markets.json.") : "");
