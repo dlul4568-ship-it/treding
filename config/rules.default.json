@@ -468,18 +468,6 @@
     "min": 1.1,
     "max": 5,
     "label": "No new closed candle for this many timeframes means stale"
-   },
-   "open_skip_min": {
-    "value": 15,
-    "min": 0,
-    "max": 60,
-    "label": "Minutes skipped after a stock market opens"
-   },
-   "close_skip_min": {
-    "value": 30,
-    "min": 0,
-    "max": 90,
-    "label": "Minutes skipped before a stock market closes"
    }
   },
   "backtest": {
@@ -536,20 +524,12 @@
     "min": 0.1,
     "max": 10,
     "label": "Largest order as a percent of candle volume"
-   }
-  },
-  "risk": {
+   },
    "risk_pct": {
     "value": 1.0,
     "min": 0.1,
     "max": 5,
-    "label": "Account share risked per trade, in percent"
-   },
-   "liq_buffer": {
-    "value": 0.25,
-    "min": 0,
-    "max": 2,
-    "label": "Liquidation must sit at least this share of the stop distance beyond the stop"
+    "label": "Risk of each trade in the backtest, in percent of the account"
    }
   },
   "pattern": {

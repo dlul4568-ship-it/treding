@@ -4,16 +4,14 @@ import time
 
 from . import hours
 from .config import TIMEFRAMES
-from .sources import Alpaca, Binance, Demo, Okx, SourceError, Upstox, Web
-
-STRETCH = {("crypto", 0): 1, ("crypto", 1): 1, ("india", 0): 5.8, ("us", 0): 5.6, ("india", 1): 1.5, ("us", 1): 1.5}      # calendar time per trading time
+from .sources import Binance, Demo, Okx, SourceError, Web
 
 
 class Feed:
     def __init__(self, crypto_source="binance", web=None):
         self.web = web or Web()
         self.crypto = {"binance": Binance(self.web), "binance-spot": Binance(self.web, spot=True), "okx": Okx(self.web)}
-        self.others = {"india": Upstox(self.web), "us": Alpaca(self.web), "demo": Demo()}
+        self.others = {"demo": Demo()}
         self.crypto_source, self.gone_spot = crypto_source, ""
         self.cache, self.locks, self.extra = {}, {}, {}
 
@@ -60,7 +58,7 @@ class Feed:
     @staticmethod
     def start_for(market, tf, now, candles=500):
         """History starts at a fixed point that moves only every 500 candles, so zones do not shift with each new one."""
-        size = TIMEFRAMES[tf] * candles * STRETCH[(market, int(tf in ("1D", "1W")))]
+        size = TIMEFRAMES[tf] * candles
         return max(0, now // size * size - 2 * size)
 
     async def series(self, market, symbol, tf, demo=False, max_age=None):
@@ -149,7 +147,7 @@ class Feed:
         out = {}
         for s in symbols:
             try:
-                closed, forming, _ = await self.series(market, s, "15m", max_age=20 if market == "india" else 60)
+                closed, forming, _ = await self.series(market, s, "15m", max_age=60)
                 out[s] = (forming or closed[-1])[4]
             except SourceError:
                 pass

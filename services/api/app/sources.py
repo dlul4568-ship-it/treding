@@ -9,19 +9,13 @@ import random
 import re
 import time
 from collections import deque
-from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from typing import Protocol
-from urllib.parse import quote, urlencode, urlsplit
+from urllib.parse import urlencode, urlsplit
 
 import httpx
 
-from . import hours
-from .config import TIMEFRAMES, key
-
-INDIA = {"NIFTY 50": "NSE_INDEX|Nifty 50", "BANKNIFTY": "NSE_INDEX|Nifty Bank", "SENSEX": "BSE_INDEX|SENSEX", "RELIANCE": "NSE_EQ|INE002A01018",
-         "HDFCBANK": "NSE_EQ|INE040A01034", "ICICIBANK": "NSE_EQ|INE090A01021", "TCS": "NSE_EQ|INE467B01029", "INFY": "NSE_EQ|INE009A01021", "SBIN": "NSE_EQ|INE062A01020"}
-
+from .config import TIMEFRAMES
 
 class SourceError(Exception):
     def __init__(self, code: str, message: str):
@@ -249,126 +243,16 @@ class Okx:
         return {"now": float(rows[0][2]), "before": float(rows[-1][2]), "hours": len(rows) - 1} if len(rows) > 1 else None
 
 
-class Upstox:
-    """India. Uses the read-only Analytics Token."""
-    name, delay, pace = "Upstox", 0, 3.0
-
-    def __init__(self, web: Web):
-        self.web = web
-
-    def _key(self, symbol):
-        found = INDIA.get(symbol) or (symbol if "|" in symbol else None)
-        if not found:
-            raise SourceError("unknown_symbol", f"{symbol} is not in the list. Add Indian shares as NSE_EQ| followed by the ISIN, such as NSE_EQ|INE002A01018.")
-        return quote(found, safe="")
-
-    def has_volume(self, symbol):
-        return "INDEX" not in (INDIA.get(symbol) or symbol)
-
-    async def candles(self, symbol, tf, start):
-        token = key("UPSTOX_TOKEN")
-        if not token:
-            raise SourceError("no_key", "Add your free Upstox token to see Indian markets.")
-        unit, n, days = {"1m": ("minutes", 1, 28), "5m": ("minutes", 5, 28), "15m": ("minutes", 15, 28), "1h": ("hours", 1, 85), "4h": ("hours", 4, 85),
-                         "1D": ("days", 1, 3600), "1W": ("weeks", 1, 3600)}[tf]
-        head, base = {"Authorization": "Bearer " + token}, f"https://api.upstox.com/v3/historical-candle/{self._key(symbol)}/{unit}/{n}"
-        today_date = hours.day_of("india", self.web.now())
-        first, last, rows = hours.day_of("india", start), today_date, []
-        while last >= first and not (first == today_date and tf not in ("1D", "1W")):       # today's candles come from the intraday address below
-            begin = max(first, last - timedelta(days=days))
-            rows += (await self.web.json(f"{base}/{last}/{begin}", headers=head, who=self.name))["data"]["candles"]
-            last = begin - timedelta(days=1)
-        if tf != "1W":
-            today = f"https://api.upstox.com/v3/historical-candle/intraday/{self._key(symbol)}/{unit}/{n}"
-            rows += (await self.web.json(today, headers=head, who=self.name))["data"]["candles"]
-        return tidy([self._row(r, tf) for r in rows])
-
-    def _row(self, r, tf):
-        t = datetime.fromisoformat(r[0]).timestamp()
-        return (t, *(float(x) for x in r[1:6]), closes_at("india", t, tf))
-
-    async def funding(self, symbol, start):
-        return []
-
-    async def open_interest(self, symbol):
-        return None
-
-
-def closes_at(market, t, tf):
-    """When a stock candle is finished: at its length, or when the market closes if that comes first."""
-    day = hours.day_of(market, t)
-    if tf == "1W":
-        day += timedelta(days=4 - day.weekday())
-    s = hours.session(market, day)
-    if tf in ("1D", "1W"):
-        while not s:
-            day -= timedelta(days=1)
-            s = hours.session(market, day)
-        return s[1]
-    return min(t + TIMEFRAMES[tf], s[1]) if s else t + TIMEFRAMES[tf]
-
-
-class Alpaca:
-    """US shares and ETFs, all exchanges, 15 minutes old (free plan). Regular session only."""
-    name, delay, pace = "Alpaca", 900, 15.0
-
-    def __init__(self, web: Web):
-        self.web = web
-
-    def has_volume(self, symbol):
-        return True
-
-    async def candles(self, symbol, tf, start):
-        k, s = key("ALPACA_KEY"), key("ALPACA_SECRET")
-        if not (k and s):
-            raise SourceError("no_key", "Add your free Alpaca keys to see US markets.")
-        unit = {"1m": "1Min", "5m": "5Min", "15m": "15Min", "1h": "30Min", "4h": "30Min", "1D": "1Day", "1W": "1Week"}[tf]
-
-        def text(t):
-            return datetime.fromtimestamp(t, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        params = {"timeframe": unit, "feed": "sip", "adjustment": "split", "limit": 10000, "start": text(start), "end": text(self.web.now() - 960)}
-        rows = []
-        while True:
-            body = await self.web.json(f"https://data.alpaca.markets/v2/stocks/{quote(symbol)}/bars", params, {"APCA-API-KEY-ID": k, "APCA-API-SECRET-KEY": s}, self.name)
-            rows += body.get("bars") or []
-            if not body.get("next_page_token"):
-                break
-            params["page_token"] = body["next_page_token"]
-        raw = [(datetime.fromisoformat(b["t"].replace("Z", "+00:00")).timestamp(), *(float(b[x]) for x in "ohlcv")) for b in rows]
-        if tf in ("1D", "1W"):
-            return tidy([(*r, closes_at("us", r[0], tf)) for r in raw])
-        return tidy(self.group(raw, tf))
-
-    @staticmethod
-    def group(raw, tf):
-        """Regular-session bars, joined into 1h or 4h candles that start at the market open."""
-        step, out = TIMEFRAMES[tf], {}
-        for t, o, h, lo, c, v in raw:
-            s = hours.session("us", hours.day_of("us", t))
-            if not s or not s[0] <= t < s[1]:
-                continue
-            begin = s[0] + (t - s[0]) // step * step
-            old = out.get(begin)
-            out[begin] = (begin, o, h, lo, c, v, min(begin + step, s[1])) if not old else (begin, old[1], max(old[2], h), min(old[3], lo), c, old[5] + v, old[6])
-        return list(out.values())
-
-    async def funding(self, symbol, start):
-        return []
-
-    async def open_interest(self, symbol):
-        return None
-
-
 class Demo:
     """Made-up prices for trying the screens. Always labelled DEMO, never logged, never used in statistics."""
     name, delay, pace = "Made-up data", 0, 5.0
     def __init__(self):
         self.runs = {}                                      # each made-up chart goes on from where it stopped
 
-    base = {"BTCUSDT": 50000, "ETHUSDT": 1700, "SOLUSDT": 130, "NIFTY 50": 25000, "BANKNIFTY": 56000, "SPY": 650}
+    base = {"BTCUSDT": 50000, "ETHUSDT": 1700, "SOLUSDT": 130}
 
     def has_volume(self, symbol):
-        return not symbol.startswith(("NIFTY", "BANK", "SENSEX"))
+        return True
 
     async def candles(self, symbol, tf, start):
         step, now, base = TIMEFRAMES[tf], time.time(), self.base.get(symbol, 100)

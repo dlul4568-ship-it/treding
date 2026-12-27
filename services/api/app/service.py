@@ -6,7 +6,7 @@ import time
 
 import httpx
 
-from . import backtest, hours, risk
+from . import backtest, hours
 from .config import DEFAULTS, HIGHER, RULES, TIMEFRAMES, key
 from . import patterns
 from .engine import C, H, L, SETUP_NAMES, T, X, Engine, Trade, trend_at, trend_line
@@ -15,7 +15,6 @@ from .lean import lean
 from .sources import SourceError
 from .store import DONE, Store
 
-KEYS = {"india": ("UPSTOX_TOKEN",), "us": ("ALPACA_KEY", "ALPACA_SECRET")}
 
 
 def near(zones, price, n):
@@ -43,9 +42,6 @@ class Service:
 
     def rules_id(self):
         return RULES["rules_version"] + "-" + hashlib.sha256(json.dumps(self.params(), sort_keys=True).encode()).hexdigest()[:8]
-
-    def ready(self, market):
-        return all(key(k) for k in KEYS.get(market, ()))
 
     # ---------- one analysis ----------
 
@@ -132,21 +128,15 @@ class Service:
         return {"engine": e, "levels": levels, "crowd": crowd, "view": view}
 
     def _decide(self, kept, market, symbol, tf, closed, label, a, params, cost, demo):
-        now, step, out = time.time(), TIMEFRAMES[tf], []
-        last, e = closed[-1], kept["engine"]
+        step, e, out = TIMEFRAMES[tf], kept["engine"], []
         if label == "STALE":
             out.append(("Stale data", "The newest prices are too old to trust."))
         recent = closed[-50:]
-        broken = [1 for x, y in zip(recent, recent[1:]) if y[T] > x[X] + 1 and (market == "crypto" or hours.day_of(market, y[T]) == hours.day_of(market, x[T]))]
+        broken = [1 for x, y in zip(recent, recent[1:]) if y[T] > x[X] + 1]
         if broken:
             out.append(("Stale data", "Candles are missing in the last 50."))
         if a.delay > params["gate.max_delay_tf"] * step:
             out.append(("Delayed data", f"A {a.delay // 60}-minute delay is too long for this timeframe. Use 1h or higher."))
-        edge = backtest.edge_of_session(market, tf, last[X], params)
-        if edge:
-            out.append(("Session edges", edge))
-        elif market != "crypto" and not demo and step < 86400 and not hours.state(market, now)["open"]:
-            out.append(("Session edges", "The market is closed."))
         d = e.decide(kept["levels"], cost, kept["crowd"], out)
         d["lean"] = lean(d["scores"], market, tf)
         if d["setup"] and not demo and d["decision"] != "NO TRADE":
@@ -204,8 +194,6 @@ class Service:
     async def round(self):
         picks, now = self.choices(), self.feed.web.now()
         for market, symbol in picks["watch"]:
-            if not self.ready(market):
-                continue
             for tf in picks["scan"]:
                 old, k = self.latest.get((market, symbol, tf)), (market, symbol, tf)
                 if old and old.get("error") and now - old["checked"] < (4 if old["code"] == "waiting" and self.feed.web.device.here() else 60):
@@ -300,8 +288,6 @@ class Service:
 
     async def price_alerts(self):
         for a in self.store.rows("SELECT * FROM alerts WHERE active=1"):
-            if not self.ready(a["market"]) or not hours.state(a["market"], time.time())["open"]:
-                continue
             try:
                 closed, forming, _ = await self.feed.series(a["market"], a["symbol"], "15m", max_age=8)
             except SourceError:
@@ -346,7 +332,3 @@ class Service:
             job |= {"state": "failed", "text": e.message}
         except Exception as e:
             job |= {"state": "failed", "text": f"The test stopped because of a problem in the app ({type(e).__name__})."}
-
-    def size(self, market, symbol, side, entry, stop, account=None, risk_pct=None, leverage=None, target=None):
-        c, p = self.choices(), self.params()
-        return risk.plan(market, symbol, side, entry, stop, account or c["account"][market], risk_pct or p["risk.risk_pct"], c["cost"][market], leverage or (c["leverage"] if market == "crypto" else 1), c["mmr"], p["risk.liq_buffer"], target)

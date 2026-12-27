@@ -5,9 +5,9 @@
 One Python program serves the website, reads the markets, runs the rules and keeps one small database file. All analysis happens in one rule engine, so the chart, the live signals and the backtest can never disagree. No part of the system has code that can place an order.
 
 ```
- Binance   OKX   Upstox  Alpaca                 Claude API    Telegram
-    |       |      |       |                    (optional)    (optional)
-    v       v      v       v                         ^            ^
+ Binance   OKX                                  Claude API    Telegram
+    |       |                                   (optional)    (optional)
+    v       v                                        ^            ^
  +-----------------------------------------------------------------+
  |  Python service (FastAPI), on this computer only                |
  |  sources -> feed -> engine -> signals, alerts                   |
@@ -30,7 +30,7 @@ You asked for one zip that is quick to install. Your brief also said to suggest 
 | FastAPI | **Kept** | Same language as the analysis |
 | PostgreSQL | SQLite, one file | One user on one computer. Nothing to install |
 | Redis | Left out | It shares messages between several servers. There is one |
-| WebSockets | The page asks for new prices every second for crypto (3 seconds for India) | Simpler and recovers by itself. Fine for closed-candle rules, not for split-second trading |
+| WebSockets | The page asks for new prices every second | Simpler and recovers by itself. Fine for closed-candle rules, not for split-second trading |
 
 For your phone, put the same app on a server ([4-hosting.md](4-hosting.md)). It stays a one-person app. Several users would need accounts, PostgreSQL and different data licences.
 
@@ -69,10 +69,10 @@ Two states can be added: **STALE** (messages stopped) and **CLOSED** (outside ma
 
 ## Candles
 
-- Every timeframe comes from the source itself. For US shares, 1h and 4h candles are joined from 30-minute ones, starting at the market open.
+- Every timeframe comes from the source itself.
 - History starts at a fixed point that moves only every 500 candles, so zones do not shift with each new candle.
-- Crypto candles align to UTC. Stock candles start at the market open.
-- Times are shown in your own time zone for crypto and in the exchange's time zone for shares.
+- Candles align to UTC.
+- Times are shown in your own time zone.
 
 ## Tables in data/app.db
 
@@ -96,7 +96,7 @@ Market candles stay in memory and are not saved.
 ## Security
 
 - Keys live in environment variables or in the private file `.env` beside the app. They are never sent back to the browser, and tests check the answers for them.
-- No key this app uses for charts needs trading rights: public crypto prices need no key and Upstox's Analytics Token is read-only. Tests fail if code that could place an order appears anywhere.
+- No key this app uses for charts needs trading rights: public crypto prices need no key. Tests fail if code that could place an order appears anywhere.
 - When Binance refuses the server's address, the signed-in page reads public prices from two Binance addresses and hands them over (`/api/relay`). The page's security policy allows no other outside address, and only reading.
 - The service listens on `127.0.0.1` only, refuses other host names, and refuses any change that does not come from its own page. On your own computer there is no login, because nothing else can reach it.
 - On a server, `server/install.sh` puts Caddy in front for HTTPS and sets `APP_DOMAIN`. The app then refuses to start without a password and answers nothing but the sign-in page without a session. The ID and password come from outside the code: a private file on your own server, where the password is only a scrypt hash, or the private settings of a platform such as Render. Sessions are stored only as fingerprints, and five wrong tries block an address for 15 minutes (20 in total on a platform). The service runs as its own user, can write only to `data/`, and cannot change its own code.

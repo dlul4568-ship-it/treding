@@ -11,9 +11,9 @@
  "made": "2026-12-27",
  "tf": {
   "5m": {
-   "from": 1788017100.0,
-   "to": 1798384800.0,
-   "usual_up": 49.8,
+   "from": 1788017700.0,
+   "to": 1798385400.0,
+   "usual_up": 49.5,
    "leans": {
     "buy slight": {
      "n": 3280,
@@ -22,9 +22,9 @@
      "give": 0.022
     },
     "buy clear": {
-     "n": 4399,
+     "n": 4396,
      "right": 47.4,
-     "move": -0.011,
+     "move": -0.01,
      "give": 0.017
     },
     "buy strong": {
@@ -40,13 +40,13 @@
      "give": 0.023
     },
     "sell clear": {
-     "n": 4458,
+     "n": 4459,
      "right": 48.8,
      "move": 0.011,
      "give": 0.019
     },
     "sell strong": {
-     "n": 3999,
+     "n": 4000,
      "right": 47.8,
      "move": 0.014,
      "give": 0.022
@@ -71,9 +71,9 @@
    }
   },
   "15m": {
-   "from": 1766849400.0,
-   "to": 1798384500.0,
-   "usual_up": 50.0,
+   "from": 1766850300.0,
+   "to": 1798385400.0,
+   "usual_up": 50.4,
    "leans": {
     "buy slight": {
      "n": 3394,
@@ -82,21 +82,21 @@
      "give": 0.033
     },
     "buy clear": {
-     "n": 4354,
+     "n": 4355,
      "right": 47.7,
      "move": -0.013,
      "give": 0.03
     },
     "buy strong": {
      "n": 3559,
-     "right": 47.2,
+     "right": 47.3,
      "move": -0.015,
      "give": 0.033
     },
     "sell slight": {
      "n": 3395,
      "right": 48.4,
-     "move": 0.024,
+     "move": 0.023,
      "give": 0.034
     },
     "sell clear": {
@@ -308,6 +308,184 @@
      "average_r": -0.119,
      "won": 30
     }
+   }
+  }
+ },
+ "signs": {
+  "tf": [
+   "15m",
+   "1h",
+   "4h"
+  ],
+  "usual_up": 50.5,
+  "rows": {
+   "block down": {
+    "n": 4155,
+    "right": 51.6,
+    "move": -0.147,
+    "give": 0.087
+   },
+   "block up": {
+    "n": 4189,
+    "right": 52.4,
+    "move": -0.001,
+    "give": 0.096
+   },
+   "bos down": {
+    "n": 3049,
+    "right": 45.6,
+    "move": -0.101,
+    "give": 0.114
+   },
+   "bos up": {
+    "n": 3059,
+    "right": 46.5,
+    "move": 0.082,
+    "give": 0.111
+   },
+   "channel down": {
+    "n": 877,
+    "right": 52.7,
+    "move": 0.371,
+    "give": 0.231
+   },
+   "channel up": {
+    "n": 993,
+    "right": 48.3,
+    "move": 0.103,
+    "give": 0.174
+   },
+   "choch down": {
+    "n": 3893,
+    "right": 47.1,
+    "move": -0.015,
+    "give": 0.092
+   },
+   "choch up": {
+    "n": 3884,
+    "right": 48.6,
+    "move": -0.011,
+    "give": 0.09
+   },
+   "double down": {
+    "n": 377,
+    "right": 46.4,
+    "move": 0.064,
+    "give": 0.264
+   },
+   "double up": {
+    "n": 312,
+    "right": 49.0,
+    "move": -0.024,
+    "give": 0.229
+   },
+   "ema down": {
+    "n": 2052,
+    "right": 47.0,
+    "move": -0.01,
+    "give": 0.124
+   },
+   "ema up": {
+    "n": 2027,
+    "right": 48.8,
+    "move": 0.088,
+    "give": 0.114
+   },
+   "flag down": {
+    "n": 26,
+    "right": 42.3,
+    "move": -0.175,
+    "give": 0.762
+   },
+   "flag up": {
+    "n": 24,
+    "right": 45.8,
+    "move": 0.434,
+    "give": 2.102
+   },
+   "macd down": {
+    "n": 7169,
+    "right": 49.0,
+    "move": -0.004,
+    "give": 0.069
+   },
+   "macd up": {
+    "n": 7192,
+    "right": 49.7,
+    "move": 0.036,
+    "give": 0.068
+   },
+   "rsi down": {
+    "n": 2101,
+    "right": 49.5,
+    "move": -0.201,
+    "give": 0.133
+   },
+   "rsi up": {
+    "n": 2148,
+    "right": 52.2,
+    "move": -0.044,
+    "give": 0.152
+   },
+   "shoulders down": {
+    "n": 95,
+    "right": 46.3,
+    "move": 0.024,
+    "give": 0.487
+   },
+   "shoulders up": {
+    "n": 116,
+    "right": 59.5,
+    "move": 1.137,
+    "give": 0.684
+   },
+   "sweep down": {
+    "n": 2630,
+    "right": 51.8,
+    "move": -0.149,
+    "give": 0.12
+   },
+   "sweep up": {
+    "n": 2590,
+    "right": 53.5,
+    "move": 0.042,
+    "give": 0.136
+   },
+   "triangle down": {
+    "n": 698,
+    "right": 44.6,
+    "move": -0.064,
+    "give": 0.275
+   },
+   "triangle up": {
+    "n": 672,
+    "right": 48.1,
+    "move": -0.049,
+    "give": 0.233
+   },
+   "wedge down": {
+    "n": 490,
+    "right": 53.1,
+    "move": 0.13,
+    "give": 0.263
+   },
+   "wedge up": {
+    "n": 425,
+    "right": 48.9,
+    "move": -0.02,
+    "give": 0.246
+   },
+   "zones down": {
+    "n": 8554,
+    "right": 50.2,
+    "move": -0.05,
+    "give": 0.061
+   },
+   "zones up": {
+    "n": 8686,
+    "right": 50.7,
+    "move": 0.079,
+    "give": 0.065
    }
   }
  }

@@ -18,20 +18,6 @@ def funding_side(rates, at, window_days, pct, k):
     return 1 if now > 0 and share >= pct else -1 if now < 0 and 100 - 100 * sum(r < now for r in recent) / len(recent) >= pct else None
 
 
-def edge_of_session(market, tf, close_time, params):
-    """Stocks: no signals in the first or last minutes of the day on timeframes below 1D."""
-    if market == "crypto" or tf in ("1D", "1W"):
-        return None
-    s = hours.session(market, hours.day_of(market, close_time - 1))
-    if not s:
-        return None
-    if close_time < s[0] + params["gate.open_skip_min"] * 60:
-        return f"The first {params['gate.open_skip_min']} minutes are skipped."
-    if close_time > s[1] - params["gate.close_skip_min"] * 60:
-        return f"The last {params['gate.close_skip_min']} minutes are skipped."
-    return None
-
-
 def find_signals(market, tf, candles, higher, params, cost, funding, has_volume, delay=0):
     """Run the live engine over history. Returns the engine and every setup that passes all checks except the score limit."""
     e = Engine(params, has_volume, *((None, None) if tf in ("1D", "1W") else (lambda t: hours.day_of(market, t), lambda t: hours.week_of(market, t))))
@@ -44,8 +30,7 @@ def find_signals(market, tf, candles, higher, params, cost, funding, has_volume,
         while k < len(times) and times[k] <= c[X]:
             k += 1
         side = funding_side(funding, c[X], params["crypto.funding_window_days"], params["crypto.funding_extreme_pct"], k) if k else None
-        edge = edge_of_session(market, tf, c[X], params)
-        d = e.decide([trend_at(x, c[X]) for x in lines], cost, side, [("Session edges", edge)] if edge else [], min_score=0, only_setups=True)
+        d = e.decide([trend_at(x, c[X]) for x in lines], cost, side, min_score=0, only_setups=True)
         if d:
             n += 1
             if not d["fails"]:
@@ -119,7 +104,7 @@ def report(market, symbol, tf, candles, higher, params, cost, funding, has_volum
     b = a + int(usable * params["backtest.validate_pct"] / 100)
     parts = {"training": (warm, max(warm, a - gap)), "validation": (a, max(a, b - gap)), "test": (b, n)}
     limit, tries = params["gate.min_score"], (0, 5, 10)
-    risk, out, all_trades = params["risk.risk_pct"], {}, []
+    risk, out, all_trades = params["backtest.risk_pct"], {}, []
     for name, (lo, hi) in parts.items():
         trades, unfilled = simulate(engine, signals, candles, params, cost, funding, limit, lo, hi)
         for t in trades:

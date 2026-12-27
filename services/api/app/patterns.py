@@ -96,11 +96,13 @@ def _lines(ps, cs, n, a, p):
 
 def find(cs, atr, p):
     """The pattern at the last closed candle, or None when there is no clear one."""
-    n = len(cs) - 1
-    ps = pivots(cs, atr, p["pattern.swing_atr"])[-6:]
+    return shape(pivots(cs, atr, p["pattern.swing_atr"])[-6:], cs, len(cs) - 1, atr[len(cs) - 1], p)
+
+
+def shape(ps, cs, n, a, p):
+    """The same at candle n, from the turns known by then."""
     if len(ps) < 4:
         return None
-    a = atr[n]
     lines = _lines(ps, cs, n, a, p)
     flag = lines if lines and "flag" in lines["key"] else None
     for got in (flag, _reversal(1, ps, n, cs[n][C], a, p), _reversal(-1, ps, n, cs[n][C], a, p), lines):

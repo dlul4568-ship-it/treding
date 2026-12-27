@@ -1,2 +1,2 @@
-{"name": "Trading Analyst", "short_name": "Analyst", "description": "Chart analysis and alerts. It never places orders.", "start_url": "/", "scope": "/", "display": "standalone", "background_color": "#0b101b", "theme_color": "#0b101b",
- "icons": [{"src": "/static/icon-192.png", "sizes": "192x192", "type": "image/png"}, {"src": "/static/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}]}
+{"name": "Trading Analyst", "short_name": "CT", "description": "Chart analysis and alerts. It never places orders.", "start_url": "/", "scope": "/", "display": "standalone", "orientation": "any", "background_color": "#0b101b", "theme_color": "#0b101b",
+ "icons": [{"src": "/static/ct-192.png", "sizes": "192x192", "type": "image/png"}, {"src": "/static/ct-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}]}

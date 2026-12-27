@@ -1,11 +1,11 @@
 /* The chart screen: candles, indicators, automatic zones, your drawings, and the panel beside it. */
 import * as LWC from "/static/vendor/lightweight-charts.mjs";
-import { outcome, DEFAULT_TF, change, $, fill, el, load, send, keep, status, color, price, fmt, pct, rText, when, trend, call, badge, tile, note, muted, box, button, link, field, select, toast, busy, problem, mark, money, chips, pull, SETUPS, MARKETS, NA } from "/static/core.js";
+import { outcome, DEFAULT_TF, change, $, fill, el, load, send, keep, status, color, price, fmt, pct, rText, when, trend, call, badge, note, muted, box, button, link, field, select, toast, busy, problem, mark, chips, pull, SETUPS, MARKETS, NA } from "/static/core.js";
 
 const LAYERS = [["pattern", "Chart pattern", "The shape price is making, such as a triangle or a double top."], ["zones", "Support and resistance", "Areas where price turned more than once."], ["blocks", "Order blocks", "The last opposite candle before a strong break."], ["gaps", "Fair value gaps", "Gaps left by a fast move."],
   ["liquidity", "Liquidity levels", "Past highs and lows where stops probably sit."], ["sweeps", "Liquidity sweeps", "Price poked past a level and closed back."], ["events", "Structure breaks", "BOS: the trend goes on. CHoCH: a possible turn."],
-  ["plans", "Signals", "Entry, stop and targets of a running signal."], ["volume", "Volume"], ["ema", "EMA 20 and 50"], ["vwap", "VWAP"], ["bb", "Bollinger Bands"], ["rsi", "RSI"], ["macd", "MACD"], ["atr", "ATR"]];
-const START = { pattern: 1, zones: 1, blocks: 1, gaps: 0, liquidity: 0, sweeps: 1, events: 1, plans: 1, volume: 1, ema: 1, vwap: 0, bb: 0, rsi: 1, macd: 0, atr: 0 };
+  ["calls", "BUY or SELL", "The result on the last closed candle, and every past signal."], ["plans", "Signal prices", "Entry, stop and targets of a running signal."], ["volume", "Volume"], ["ema", "EMA 20 and 50"], ["vwap", "VWAP"], ["bb", "Bollinger Bands"], ["rsi", "RSI"], ["macd", "MACD"], ["atr", "ATR"]];
+const START = { calls: 1, pattern: 1, zones: 1, blocks: 1, gaps: 0, liquidity: 0, sweeps: 1, events: 1, plans: 1, volume: 1, ema: 1, vwap: 0, bb: 0, rsi: 1, macd: 0, atr: 0 };
 const TOOLS = [["trend", "Trend line", 2], ["level", "Horizontal line", 1], ["box", "Rectangle", 2], ["fib", "Fibonacci", 2], ["text", "Text note", 1]];
 const fade = (hex, a) => hex + Math.round(a * 255).toString(16).padStart(2, "0");
 
@@ -35,6 +35,14 @@ class Overlay {
     if (this.used.some((u) => r[0] < u[2] && r[2] > u[0] && r[1] < u[3] && r[3] > u[1])) return;
     this.used.push(r); g.fillStyle = fade(color("--page"), 0.8); g.fillRect(r[0], r[1], w, 16); g.fillStyle = ink; g.textBaseline = "middle"; g.fillText(text, x + 4, y + 0.5);
   }
+  /* A filled tag for a signal, an outlined one for a lean. */
+  call(g, text, x, y, side, hollow, width) {
+    if (x == null || y == null) return;
+    const c = color(side === 1 ? "--up" : "--down"); g.font = `700 ${FONT}`;
+    const w = g.measureText(text).width + 16, l = Math.max(4, Math.min(width - w - 4, x - w / 2)), t = side === 1 ? y + 8 : y - 30;
+    g.beginPath(); g.roundRect(l, t, w, 22, 7); g.fillStyle = hollow ? color("--page") : c; g.fill(); g.strokeStyle = c; g.lineWidth = 1.5; g.stroke(); g.lineWidth = 1;
+    g.fillStyle = hollow ? c : color("--page"); g.textBaseline = "middle"; g.fillText(text, l + 8, t + 11.5); this.used.push([l, t, l + w, t + 22]);
+  }
   areas(g, { width }) {
     const { a, on } = this.s; this.tags = []; if (!a) return;
     const rect = (z, ink, alpha, text, edge) => {
@@ -54,6 +62,11 @@ class Overlay {
     const up = color("--up"), down = color("--down"), soft = color("--soft"), ink = color("--ink"), warn = color("--warn");
     const seg = (x1, y1, x2, y2, c, dash = [], w = 1) => { if ([x1, y1, x2, y2].some((v) => v == null)) return; g.save(); g.strokeStyle = c; g.lineWidth = w; g.setLineDash(dash); g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); g.restore(); };
     const plan = (name, p, c, dash) => { const y = this.y(p); if (y == null || y < 0 || y > height) return; seg(0, y, width, y, c, dash); this.say(g, `${name} ${price(p)}`, 12, y, c); };
+    if (on.calls) {
+      const d = a.decision, none = d.decision === "NO TRADE", side = none ? d.lean.side : d.side, c = a.candles.at(-1);
+      if (side) this.call(g, `${side === 1 ? "▲ BUY" : "▼ SELL"}${none ? " lean" : ""}`, this.x(c[0]), this.y(side === 1 ? c[3] : c[2]), side, none, width);
+      for (const x of a.signals.slice(0, 12)) { const k = a.candles.find((y) => y[6] === x.time); if (k) this.call(g, x.side === 1 ? "▲ BUY" : "▼ SELL", this.x(k[0]), this.y(x.side === 1 ? k[3] : k[2]), x.side, false, width); }
+    }
     if (on.plans) {
       for (const s of a.signals.filter((x) => !x.done)) { const w = s.side === 1 ? "Buy" : "Sell"; plan(`${w} entry`, s.plan.entry, ink, []); plan(`${w} stop`, s.plan.stop, warn, [6, 4]); plan("Target 1", s.plan.t1, soft, [6, 4]); plan("Target 2", s.plan.t2, soft, [6, 4]); }
     }
@@ -79,6 +92,19 @@ class Overlay {
   }
 }
 
+/* Full screen. It stays on while you change the coin or timeframe. */
+let wide = false;
+const phone = matchMedia("(pointer: coarse)").matches;
+async function full(on) {
+  wide = on; document.body.classList.toggle("wide", on);
+  for (const b of document.querySelectorAll(".turn")) name(b);
+  if (!on) { try { screen.orientation.unlock(); } catch { /* not locked */ } if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); return; }
+  try { await document.documentElement.requestFullscreen({ navigationUI: "hide" }); } catch { /* iPhones have no full screen for pages: the chart still fills the window */ }
+  try { await screen.orientation.lock("landscape"); } catch { if (phone && innerHeight > innerWidth) toast("Now turn your phone sideways to see the wide chart."); }
+}
+const name = (b) => { b.textContent = wide ? "✕ Exit" : phone ? "⟳ Rotate" : "⤢"; b.title = wide ? "Leave full screen" : "Full screen"; b.setAttribute("aria-label", b.title); b.setAttribute("aria-pressed", String(wide)); };
+document.addEventListener("fullscreenchange", () => { if (wide && !document.fullscreenElement) full(false); });
+
 const STYLES = [["candles", "Candles"], ["bars", "Bars"], ["hollow", "Hollow candles"]];
 const two = (n) => String(n).padStart(2, "0");
 /* 4:05, 1:04:05 or 2d 3h */
@@ -86,27 +112,27 @@ const countdown = (left) => { const n = Math.max(0, Math.ceil(left)), h = Math.f
 
 export async function show(place, [market, symbol, tf, extra]) {
   const st = await status(), known = st.choices.watch;
-  if (!symbol) [market, symbol] = keep.get("chart", null) || known.find(([m]) => m === "crypto") || known[0] || ["crypto", "BTCUSDT"];
+  if (!symbol) [market, symbol] = [keep.get("chart", null)].find((x) => x && MARKETS[x[0]]) || known.find(([m]) => m === "crypto") || known[0] || ["crypto", "BTCUSDT"];
   tf = [tf, keep.get("tf", DEFAULT_TF)].find((t) => st.timeframes.includes(t)) || DEFAULT_TF;
   const demo = extra === "demo";
   if (!demo) keep.set("chart", [market, symbol]);
   const s = { on: { ...START, ...keep.get("layers", {}) }, draw: [], half: null, tool: null, a: null, data: [], note: "" };
   const q = `market=${market}&symbol=${encodeURIComponent(symbol)}&tf=${tf}${demo ? "&demo=true" : ""}`, to = (m, x, t) => (location.hash = `#/chart/${m}/${encodeURIComponent(x)}/${t}${demo ? "/demo" : ""}`);
-  const zone = { india: "Asia/Kolkata", us: "America/New_York" }[market];
-  const plot = el("div", { className: "canvas" }), legend = el("div", { className: "legend" }), now = el("strong", { className: "now" }), moved = el("span", { className: "muted" }), state = el("span", {}, badge("Loading")), closing = el("div", { className: "closing", role: "timer" }), shape = el("div", { className: "closing" }), body = el("div", {}), pops = {};
+  const plot = el("div", { className: "canvas" }), legend = el("div", { className: "legend" }), now = el("strong", { className: "now" }), moved = el("span", { className: "muted" }), state = el("span", {}, badge("Loading")), says = el("span", { className: "says" }), closing = el("div", { className: "closing", role: "timer" }), shape = el("div", { className: "closing" }), body = el("div", {}), pops = {};
   const options = known.some(([m, x]) => m === market && x === symbol) ? known : [[market, symbol], ...known];
   const pop = (name, build) => { const b = el("button", { type: "button", "aria-expanded": "false" }, name); b.onclick = () => { const was = pops.now; pops.node?.remove(); pops.now = null; for (const x of tools.querySelectorAll("[aria-expanded]")) x.setAttribute("aria-expanded", "false"); if (was !== name) { pops.now = name; pops.node = el("div", { className: "pop" }, build()); tools.append(pops.node); b.setAttribute("aria-expanded", "true"); } }; return b; };
   const shut = () => { pops.node?.remove(); pops.now = null; };
   const looks = select(STYLES, keep.get("shape", "candles"), (v) => { keep.set("shape", v); if (s.a) build(); }); looks.className = "style"; looks.setAttribute("aria-label", "Candle style");
-  const tools = el("div", { className: "tools" }, select(options.map(([m, x]) => [`${m}|${x}`, `${x.split("|").pop()} · ${MARKETS[m]}`]), `${market}|${symbol}`, (v) => { const i = v.indexOf("|"); to(v.slice(0, i), v.slice(i + 1), tf); }),
-    el("div", { className: "seg", role: "group", "aria-label": "Timeframe" }, st.timeframes.map((t) => el("button", { type: "button", "aria-pressed": String(t === tf), onclick: () => { keep.set("tf", t); to(market, symbol, t); } }, t))), el("span", { className: "grow" }), state, looks, pop("Layers", layers), pop("Draw", drawer), pop("Alert", alerter));
-  let tab = ["Signal", "Explain", "Risk"].find((t) => t === keep.get("tab", "")) || "Signal";
-  const tabs = el("div", { className: "tabs", role: "tablist" }, ["Signal", "Explain", "Risk"].map((t) => el("button", { type: "button", role: "tab", "aria-selected": String(t === tab), onclick: () => { tab = t; keep.set("tab", t); for (const b of tabs.children) b.setAttribute("aria-selected", String(b.textContent === t)); panel(); } }, t)));
-  fill(place, el("div", { className: "work" }, el("div", { className: "stage" }, demo && el("p", { className: "demo-banner", style: "margin:0;border-radius:0" }, "DEMO. These prices are made up. ", link("Leave the demo", `#/chart/${market}/${encodeURIComponent(symbol)}/${tf}`, "")), tools, el("div", { className: "plot" }, plot, el("div", { className: "over" }, el("div", { className: "ticker" }, now, moved), closing, shape, legend))), el("aside", { className: "side", "aria-label": "Analysis" }, tabs, body)));
+  const turn = el("button", { type: "button", className: "turn", onclick: () => full(!wide) }); name(turn);
+  const tools = el("div", { className: "tools" }, select(options.map(([m, x]) => [`${m}|${x}`, x.split("|").pop()]), `${market}|${symbol}`, (v) => { const i = v.indexOf("|"); to(v.slice(0, i), v.slice(i + 1), tf); }),
+    el("div", { className: "seg", role: "group", "aria-label": "Timeframe" }, st.timeframes.map((t) => el("button", { type: "button", "aria-pressed": String(t === tf), onclick: () => { keep.set("tf", t); to(market, symbol, t); } }, t))), el("span", { className: "grow" }), state, looks, pop("Layers", layers), pop("Draw", drawer), pop("Alert", alerter), turn);
+  let tab = ["Signal", "Explain"].find((t) => t === keep.get("tab", "")) || "Signal";
+  const tabs = el("div", { className: "tabs", role: "tablist" }, ["Signal", "Explain"].map((t) => el("button", { type: "button", role: "tab", "aria-selected": String(t === tab), onclick: () => { tab = t; keep.set("tab", t); for (const b of tabs.children) b.setAttribute("aria-selected", String(b.textContent === t)); panel(); } }, t)));
+  fill(place, el("div", { className: "work" }, el("div", { className: "stage" }, demo && el("p", { className: "demo-banner", style: "margin:0;border-radius:0" }, "DEMO. These prices are made up. ", link("Leave the demo", `#/chart/${market}/${encodeURIComponent(symbol)}/${tf}`, "")), tools, el("div", { className: "plot" }, plot, el("div", { className: "over" }, el("div", { className: "ticker" }, now, says, moved), closing, shape, legend))), el("aside", { className: "side", "aria-label": "Analysis" }, tabs, body)));
   body.append(busy("Reading prices and working out the zones…"));
 
   let chart = null, pointing = false, candles = null, volume = null, over = null, timer = null, zooming = null, gone = false, series = {};
-  const clock = (t, o) => new Date(t * 1000).toLocaleString(undefined, { timeZone: zone, ...o });
+  const clock = (t, o) => new Date(t * 1000).toLocaleString(undefined, o);
   const bar = (c) => ({ time: c[0], open: c[1], high: c[2], low: c[3], close: c[4] }), vol = (c) => ({ time: c[0], value: c[5], color: fade(color(c[4] >= c[1] ? "--up" : "--down"), 0.35) });
 
   function build() {
@@ -119,7 +145,7 @@ export async function show(place, [market, symbol, tf, extra]) {
     candles = style === "bars" ? chart.addSeries(LWC.BarSeries, { upColor: up, downColor: down, openVisible: true, thinBars: false, priceFormat })
       : chart.addSeries(LWC.CandlestickSeries, { upColor: style === "hollow" ? "transparent" : up, downColor: down, borderUpColor: up, borderDownColor: down, wickUpColor: up, wickDownColor: down, priceFormat });
     candles.setData(s.data.map(bar)); volume = null; series = {};
-    candles.priceScale().applyOptions({ scaleMargins: { top: Math.min(0.38, 142 / Math.max(plot.clientHeight, 1)), bottom: 0.06 } });      // room for the price and OHLC text
+    candles.priceScale().applyOptions({ scaleMargins: { top: Math.min(0.38, (plot.clientHeight < 420 ? 74 : 142) / Math.max(plot.clientHeight, 1)), bottom: 0.06 } });      // room for the price and OHLC text
     if (s.on.volume && a.has_volume) { volume = chart.addSeries(LWC.HistogramSeries, { priceScaleId: "vol", priceFormat: { type: "volume" }, lastValueVisible: false, priceLineVisible: false }); volume.priceScale().applyOptions({ scaleMargins: { top: 0.84, bottom: 0 } }); volume.setData(s.data.map(vol)); }
     const L = a.lines, pts = (v) => a.candles.map((c, i) => (v[i] == null ? { time: c[0] } : { time: c[0], value: v[i] }));
     const line = (v, c, pane = 0, more = {}) => { const x = chart.addSeries(LWC.LineSeries, { color: c, lineWidth: 1.5, lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false, ...more }, pane); x.setData(pts(v)); return x; };
@@ -136,6 +162,12 @@ export async function show(place, [market, symbol, tf, extra]) {
     range ? chart.timeScale().setVisibleLogicalRange(range) : chart.timeScale().setVisibleLogicalRange({ from: s.data.length + 8 - Math.max(20, Math.min(1000, keep.get("zoom", 0) || Math.min(160, plot.clientWidth / 6) + 8)), to: s.data.length + 8 });
     chart.timeScale().subscribeVisibleLogicalRangeChange((r) => { clearTimeout(zooming); if (r) zooming = setTimeout(() => keep.set("zoom", Math.round(r.to - r.from)), 500); });
     hover({});
+  }
+  /* BUY or SELL beside the price: solid for a signal, outlined for a lean. */
+  function told(d) {
+    const none = d.decision === "NO TRADE", side = none ? d.lean.side : d.side;
+    says.className = `says ${side === 1 ? "up" : side === -1 ? "down" : ""}${none ? " lean" : ""}`;
+    fill(says, side ? el("b", {}, side === 1 ? "▲ BUY" : "▼ SELL") : el("b", {}, "■ NO LEAN"), side ? (none ? " lean" : " signal") : "");
   }
   /* When the open candle closes, by the exchange's clock and not this device's. */
   function closes() {
@@ -194,7 +226,7 @@ export async function show(place, [market, symbol, tf, extra]) {
   /* the panel */
   function panel() {
     if (!s.a) return;
-    fill(body, ...({ Signal: signal, Explain: explain, Risk: riskForm }[tab]()));
+    fill(body, ...({ Signal: signal, Explain: explain }[tab]()));
   }
   function signal() {
     const a = s.a, d = a.decision, p = d.plan, live = a.signals.filter((x) => !x.done), good = d.parts.filter((x) => x[2] && x[1] / x[2] >= 0.6), bad = d.parts.filter((x) => !x[2] || x[1] / x[2] <= 0.3), no = d.decision === "NO TRADE", w = d.side === 1 ? "buy" : "sell";
@@ -202,8 +234,7 @@ export async function show(place, [market, symbol, tf, extra]) {
     const out = [verdict(d, el("div", { className: "hero" }, outcome(d)), no && el("p", { className: "shape" }, d.lean.kind && el("span", { className: "chip" }, `${d.lean.kind} lean`), el("span", { className: "chip" }, "Not a signal")), pull(d.scores.buy, d.scores.sell, st.params.find((x) => x.name === "gate.min_score").value), muted("These scores count agreeing conditions. They are NOT a probability of winning. ", link("Learn the words", "#/learn/score", "")), muted(`Decided when the candle closed at ${when(d.time)}. Data: ${a.label}, ${a.source}.`),
       no ? [before(d), el("details", {}, el("summary", {}, `Why the rules say NO TRADE (${d.fails.length})`), el("ul", { className: "fails" }, d.fails.map(([t, x]) => el("li", {}, el("b", {}, `${t}. `), x))))] : [
         el("div", { className: "levels" }, ["Setup", SETUPS[d.setup], "Entry zone", `${price(Math.min(p.entry, p.entry_far))} to ${price(Math.max(p.entry, p.entry_far))}`, "Stop loss", price(p.stop), "Target 1", `${price(p.t1)} (${p.rr.toFixed(1)}R)`, "Target 2", `${price(p.t2)} (${p.rr2.toFixed(1)}R)`, "Reward to risk", `${p.rr.toFixed(2)} to 1, or ${p.rr_net.toFixed(2)} after costs`].map((x) => el("span", {}, x))),
-        el("h3", {}, "This idea is wrong if"), el("p", {}, `A candle closes ${d.side === 1 ? "below" : "above"} ${price(p.stop)}, or structure turns ${d.side === 1 ? "down" : "up"}, before entry. The entry stays valid for 3 candles.`),
-        el("div", { className: "actions" }, button("Work out size", () => { tab = "Risk"; for (const b of tabs.children) b.setAttribute("aria-selected", String(b.textContent === tab)); panel(); }, { className: "main" }))])];
+        el("h3", {}, "This idea is wrong if"), el("p", {}, `A candle closes ${d.side === 1 ? "below" : "above"} ${price(p.stop)}, or structure turns ${d.side === 1 ? "down" : "up"}, before entry. The entry stays valid for 3 candles.`),])];
     out.push(pattern());
     out.push(box(`Why it scores ${d.score.toFixed(0)} of 100 to ${w}`, good.length > 0 && [el("h3", {}, `Reasons for a ${w}`), facts(good)], bad.length > 0 && [el("h3", {}, "Reasons against"), facts(bad)],
       el("details", {}, el("summary", {}, "All parts of the score"), el("ul", { className: "parts" }, d.parts.map(([n, v, m, x]) => el("li", {}, el("span", {}, n), el("span", {}, m ? `${v.toFixed(1)} of ${m.toFixed(0)}` : v.toFixed(0)), el("span", { className: "meter" }, el("i", { style: `width:${m ? (100 * v) / m : 0}%` })), el("small", {}, x)))))));
@@ -221,12 +252,13 @@ export async function show(place, [market, symbol, tf, extra]) {
     return box("Chart pattern", el("p", { className: "shape" }, el("b", {}, p.name), " ", el("span", { className: "chip" }, p.state)), el("p", {}, way, " ",
       p.confirm != null ? (p.state === "confirmed" ? `A candle closed past ${price(p.confirm)}, which confirms it.` : `A candle closing ${p.side === 1 ? "above" : "below"} ${price(p.confirm)} would confirm it. Closing ${p.side === 1 ? "below" : "above"} ${price(p.cancel)} would end it.`)
         : p.state === "forming" ? `Its upper line is at ${price(p.above)} and its lower line at ${price(p.below)}.` : `A candle closed ${p.state === "broke up" ? `above the upper line at ${price(p.above)}` : `below the lower line at ${price(p.below)}`}.`),
-      muted("The name can change with the next candle. It is not part of the score, and this app has not tested whether these patterns make money. ", learn(p.lesson)));
+      muted("The name can change with the next candle. It is not part of the score. The lesson shows how often such patterns were right in the past. ", learn(p.lesson)));
   }
   /* What followed the same lean on past prices. */
   function before(d) {
     const p = d.lean.past, side = d.lean.side === 1 ? "buy" : "sell";
-    if (!d.lean.side) return el("p", {}, "Buy and sell score almost the same, so there is no lean.");
+    if (!d.lean.side) return el("p", {}, "Buy and sell score the same, so there is no lean.");
+    if (d.lean.kind === "very slight") return el("p", {}, `Buy and sell score almost the same. This ${side} lean is too small to say anything.`);
     if (!p) return el("div", { className: "past" }, el("h3", {}, "What happened before"), el("p", {}, `Past ${side} leans have not been measured for ${market === "crypto" ? tf : "this market"} yet.`));
     const toss = p.right >= 47 && p.right <= 53;
     return el("div", { className: "past" }, el("h3", {}, "What happened before"), el("p", {}, `After a ${d.lean.kind} ${side} lean on ${tf}, price was ${d.lean.side === 1 ? "higher" : "lower"} ${p.after} candles later in `, el("b", {}, `${p.right}% of ${fmt(p.n)} cases`), toss ? ". That is about a coin toss." : "."),
@@ -243,31 +275,11 @@ export async function show(place, [market, symbol, tf, extra]) {
     }).catch((e) => fill(place2, problem(e, panel)));
     return [place2];
   }
-  function riskForm() {
-    const own = keep.get(`risk:${market}`, null) || {};
-    const a = s.a, d = a.decision, p = d.plan, n = (v) => el("input", { type: "number", step: "any", value: v }), r = (v) => Number(v.toPrecision(7));
-    const f = { side: select([["1", "Buy"], ["-1", "Sell"]], String(d.side)), entry: n(r(p.entry)), stop: n(r(p.stop)), t1: n(r(p.t1)), account: n(own.account ?? st.choices.account[market]), risk: n(own.risk ?? st.params.find((x) => x.name === "risk.risk_pct").value), leverage: n(market === "crypto" ? own.leverage ?? st.choices.leverage : 1) }, out = el("div", {});
-    let asked = 0;
-    const work = async () => {
-      const mine = ++asked;
-      try {
-        const x = await load(`/api/size?market=${market}&symbol=${encodeURIComponent(symbol)}&side=${f.side.value}&entry=${f.entry.value}&stop=${f.stop.value}&target=${f.t1.value}&account=${f.account.value}&risk_pct=${f.risk.value}&leverage=${f.leverage.value || 1}`);
-        if (mine !== asked) return;                         // a newer number was typed meanwhile
-        fill(out, el("div", { className: "tiles" }, tile("Size", fmt(x.size, { maximumFractionDigits: 6 }), market === "crypto" ? symbol.replace("USDT", "") : "shares or units"), tile("Loss if stopped", money[market](x.loss), "costs included"), tile("Gain at target", money[market](x.gain), "after costs"), tile("Position value", money[market](x.value)), market === "crypto" && tile("Margin needed", money[market](x.margin)), x.liquidation && tile("Liquidation, estimate", price(x.liquidation))), ...x.warnings.map((w) => note(w)));
-      } catch (e) { if (mine === asked) fill(out, note(e.message)); }
-    };
-    for (const i of Object.values(f)) i.oninput = work;
-    for (const k of ["account", "risk", "leverage"]) f[k].addEventListener("change", () => { if (+f[k].value > 0) { own[k] = +f[k].value; keep.set(`risk:${market}`, own); } });
-    work();
-    return [box("Position size", muted(d.decision === "NO TRADE" ? "The rules say NO TRADE right now. These numbers are only a starting point for your own calculation." : "Filled in from the signal. You can change every number."), el("div", { className: "fields" }, field("Direction", f.side), field("Entry", f.entry), field("Stop loss", f.stop), field("Target", f.t1), field("Account", f.account), field("Risk %", f.risk), market === "crypto" && field("Leverage", f.leverage)),
-out, muted("This is a calculator. The app cannot place orders."))];
-  }
-
   /* data */
   async function read() {
     const a = await load(`/api/chart?${q}`); if (gone) return;
     s.a = a; s.data = a.forming ? [...a.candles, a.forming.slice(0, 7)] : a.candles; s.open = !!a.forming; s.skew = a.now - Date.now() / 1000; s.time = a.decision.time;
-    fill(state, badge(a.label, a.label_why)); ticker(a.price, a.label, a.asked); build(); closes(); fill(shape, "Pattern: ", el("b", {}, a.pattern?.name || "none clear"), a.pattern ? `, ${a.pattern.state}` : ""); if (tab !== "Risk" || !body.querySelector("input")) panel();
+    fill(state, badge(a.label, a.label_why)); ticker(a.price, a.label, a.asked); build(); closes(); told(a.decision); fill(shape, "Pattern: ", el("b", {}, a.pattern?.name || "none clear"), a.pattern ? `, ${a.pattern.state}` : ""); panel();
   }
   let ticking = false, wait = 1;
   async function tick() {
@@ -294,5 +306,5 @@ out, muted("This is a calculator. The app cannot place orders."))];
   const clockTimer = setInterval(closes, 1000);
   const wake = () => { if (!document.hidden) tick(); };
   document.addEventListener("visibilitychange", wake);
-  return () => { gone = true; clearTimeout(timer); clearInterval(clockTimer); document.removeEventListener("visibilitychange", wake); chart?.remove(); };
+  return () => { gone = true; clearTimeout(timer); clearInterval(clockTimer); if (wide && !location.hash.startsWith("#/chart")) full(false); document.removeEventListener("visibilitychange", wake); chart?.remove(); };
 }

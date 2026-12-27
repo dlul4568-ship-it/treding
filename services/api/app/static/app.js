@@ -41,7 +41,7 @@ async function notices() {
     seen = n.last;
     for (const x of n.new) {
       toast(`${x.title}. ${x.text}`, false, x.link || null);
-      if (globalThis.Notification?.permission === "granted") (await navigator.serviceWorker?.getRegistration())?.showNotification(x.title, { body: x.text, icon: "/static/icon-192.png", data: x.link, tag: `n${x.id}` });
+      if (globalThis.Notification?.permission === "granted") (await navigator.serviceWorker?.getRegistration())?.showNotification(x.title, { body: x.text, icon: "/static/ct-192.png", data: x.link, tag: `n${x.id}` });
     }
   } catch { /* the screen itself shows when the app is not answering */ }
 }

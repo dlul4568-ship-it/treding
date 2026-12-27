@@ -2,13 +2,11 @@
 """Checks which market-data sources work from THIS computer or server.
 
 Run:            python3 tools/probe_sources.py
-With US data:   ALPACA_KEY=... ALPACA_SECRET=... python3 tools/probe_sources.py
-With India:     UPSTOX_TOKEN=... python3 tools/probe_sources.py
 
 Read-only market data. It has no order functions. Keys come from the environment and
 are never printed or saved. Standard library only.
 """
-import json, os, sys, time, urllib.error, urllib.request
+import json, sys, time, urllib.error, urllib.request
 from datetime import datetime, timedelta, timezone
 
 def get(url, headers=None):
@@ -45,29 +43,9 @@ def okx_candles():
     d = get("https://www.okx.com/api/v5/market/candles?instId=BTC-USDT-SWAP&bar=1m&limit=2")
     if d["code"] != "0": raise RuntimeError(d["msg"])
     return f"BTC-USDT-SWAP 1m, newest candle opened {ago(int(d['data'][0][0]))}"
-def alpaca(feed):
-    def run():
-        k, s = os.getenv("ALPACA_KEY"), os.getenv("ALPACA_SECRET")
-        if not (k and s): return None
-        end = datetime.now(timezone.utc) - timedelta(minutes=16); start = end - timedelta(days=6)
-        f = "%Y-%m-%dT%H:%M:%SZ"
-        d = get(f"https://data.alpaca.markets/v2/stocks/SPY/bars?timeframe=1Hour&feed={feed}&start={start.strftime(f)}&end={end.strftime(f)}&limit=1000",
-                {"APCA-API-KEY-ID": k, "APCA-API-SECRET-KEY": s})
-        b = d.get("bars") or []
-        if not b: raise RuntimeError("no candles returned")
-        return f"SPY {len(b)} hourly candles, volume {sum(x['v'] for x in b):,}"
-    return run
-def upstox():
-    t = os.getenv("UPSTOX_TOKEN")
-    if not t: return None
-    d = get("https://api.upstox.com/v3/historical-candle/intraday/NSE_INDEX%7CNifty%2050/minutes/5", {"Authorization": "Bearer " + t})
-    c = d["data"]["candles"]
-    return f"NIFTY 50, {len(c)} five-minute candles today" + ("" if c else " (normal when the market is closed)")
-
 CHECKS = [("Binance candles", binance_candles), ("Binance funding", binance_funding), ("Binance open interest", binance_oi_history),
           ("Binance history files", binance_files), ("OKX candles", okx_candles),
-          ("Bybit candles", bybit_candles), ("Bybit open interest history", bybit_oi_two_years),
-          ("Alpaca SIP, 15 min old", alpaca("sip")), ("Alpaca IEX", alpaca("iex")), ("Upstox NIFTY", upstox)]
+          ("Bybit candles", bybit_candles), ("Bybit open interest history", bybit_oi_two_years)]
 
 def explain(e):
     if isinstance(e, urllib.error.HTTPError):

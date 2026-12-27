@@ -8,7 +8,7 @@ Every rule here is exact enough to turn into a unit test. Numbers in code style,
 
 - **Closed candles only.** The candle still forming is drawn but never analysed.
 - **Two timestamps on everything.** `formed_at` is where a pattern sits on the chart. `confirmed_at` is the first candle close at which it could be known. Live analysis and backtests may only use a pattern from `confirmed_at` onwards.
-- **Distances are in ATR**, the average candle size over `atr.length` = 14 candles (Wilder's method). A rule then behaves the same on BTC and on a ₹200 stock.
+- **Distances are in ATR**, the average candle size over `atr.length` = 14 candles (Wilder's method). A rule then behaves the same on BTC and on a small coin.
 - **Notation.** O, H, L, C, V are open, high, low, close and volume. `i` is the candle that just closed.
 - **Only long rules are written out.** Short rules are the exact mirror.
 - **What cannot be backtested cannot affect the score.** Liquidations have no usable history, so they are display only.
@@ -83,7 +83,7 @@ The zone is L[k] to H[k], confirmed at `b`. If no candle qualifies, there is no 
 ### Fair value gaps (FVG)
 *A gap left by a fast move.*
 
-Bullish when L[i] > H[i−2], the middle candle closed up, and the gap is at least `fvg.min_atr` = 0.25 ATR. The zone is H[i−2] to L[i], confirmed at `i`. It is **open** until a later low enters it, then **part filled**, then **filled** when a low reaches H[i−2]. Gaps that span a stock market's overnight close are drawn separately and never scored.
+Bullish when L[i] > H[i−2], the middle candle closed up, and the gap is at least `fvg.min_atr` = 0.25 ATR. The zone is H[i−2] to L[i], confirmed at `i`. It is **open** until a later low enters it, then **part filled**, then **filled** when a low reaches H[i−2].
 
 ### Liquidity: equal highs and lows, zones and sweeps
 *Places where stop orders probably sit. This is an inference from price; nobody outside the exchange can see the actual stops.*
@@ -126,8 +126,6 @@ If several match, all are listed. Statistics use the first match in the order ab
 | Momentum | `weights.momentum` = 10 | Half if RSI(`momentum.rsi_length` = 14) is above its value `momentum.rsi_rise` = 3 candles ago and below `momentum.rsi_cap` = 70. Half if the MACD histogram (`momentum.macd_fast` = 12, `momentum.macd_slow` = 26, `momentum.macd_signal` = 9) rose |
 | Volatility | `weights.volatility` = 5 | ATR ranked against the last `volatility.window` = 200 candles. Full from the `volatility.inner_low` = 20th to `volatility.inner_high` = 80th percentile, half from the `volatility.outer_low` = 10th to `volatility.outer_high` = 90th, otherwise zero |
 
-**No volume?** NIFTY and BANKNIFTY are calculated indices with no volume of their own. The volume part is removed and the rest rescaled to 100. The signal says "volume not available", and its statistics are kept apart. VWAP is switched off too.
-
 ## 5. Entry, stop and targets
 
 R is the distance from entry to stop.
@@ -154,7 +152,6 @@ Any one of these is enough, and the app shows which one.
 | Not enough room | Target 1 is nearer than `gate.min_rr` = 1.5R, or under `gate.min_rr_net` = 1.2R after costs |
 | Costs too high | Round-trip costs are more than `gate.max_cost_r` = 0.2 of R |
 | Wild market | ATR is above the `gate.max_atr_pct` = 95th percentile |
-| Session edges | Stocks: first `gate.open_skip_min` = 15 or last `gate.close_skip_min` = 30 minutes on timeframes below 1D, or market closed |
 | Already open | A signal in this symbol, timeframe and direction is still active |
 
 **What the cost gate means in practice.** With crypto costs of 0.14% per round trip (0.05% fee and 0.02% slippage on each side), the stop must be at least 0.70% away. I measured how often BTC candles allowed that, using real Binance data from September to November 2026:
@@ -198,20 +195,9 @@ So 1m and 5m will say NO TRADE almost all the time and 15m most of the time. **U
 
 Buy-and-hold for the same period is always shown beside it, with its return and drawdown.
 
-## 10. Risk tools
+## 10. Money at risk in the backtest
 
-**Position size** = (account × `risk.risk_pct` = 1 percent) ÷ (stop distance + costs per unit), rounded down.
-
-> Account 10,000 USDT, entry 100,000, stop 98,500. Risk is 100 USDT. Risk per BTC is 1,500 plus 138.95 costs = 1,638.95. Size is **0.061 BTC**. Being stopped out loses 99.98 USDT, costs included.
-
-**Estimated liquidation** (one-way, isolated margin), where MMR is the maintenance margin rate:
-
-- Long: entry × (1 − 1 ÷ leverage) ÷ (1 − MMR)
-- Short: entry × (1 + 1 ÷ leverage) ÷ (1 + MMR)
-
-> Same trade with an example MMR of 0.4%. At 25× the estimate is 96,385.54, beyond the stop, so no warning. At 75× it is 99,062.92, which price reaches **before** the 98,500 stop, so the app warns.
-
-The app also warns if liquidation is less than `risk.liq_buffer` = 0.25 of the stop distance beyond the stop. The real MMR depends on position size and comes from the exchange's own table. Exchanges liquidate on mark price, not last price, so this is always labelled an estimate.
+Returns and drawdown in the backtest assume that every trade risks `backtest.risk_pct` = 1 percent of the account.
 
 ## 11. What a first check on real data showed
 
@@ -238,7 +224,7 @@ Six runs on BTC, ETH and SOL (1h and 4h) up to 27 December 2026 showed **no edge
 
 ## 14. Chart patterns, display only
 
-The chart names the shape price is making now. **It is never part of a score or a signal**, and nobody has tested here whether these shapes make money. Code: `services/api/app/patterns.py`.
+The chart names the shape price is making now. **It is never part of a score or a signal.** Section 16 shows what followed these shapes in the past. Code: `services/api/app/patterns.py`.
 
 **Peaks and dips.** A peak counts at the first close that is `pattern.swing_atr` = 2.5 ATR below it, a dip at the first close that far above it. They take turns, and once counted they never move. The name itself describes the newest candles, so it can change with the next one.
 
@@ -257,7 +243,7 @@ Tops are written out. Bottoms are the mirror image. The first match in this orde
 
 ## 15. The lean, and why there are not more signals
 
-When the rules say NO TRADE, the app shows which side scores higher: a **lean**. A lead of 3 to 10 points is slight, 10 to 25 clear, more is strong. It is not a signal and is never logged as one.
+When the rules say NO TRADE, the app shows which side scores higher: a **lean**. A lead under 3 points is very slight and says nothing, 3 to 10 is slight, 10 to 25 clear, more is strong. It is not a signal and is never logged as one.
 
 `tools/lean_history.py` measured what followed on past prices of BTC, ETH and SOL (Binance spot, made 2026-12-27): was the lean right 12 candles later? Results are in `config/lean.json`, and the chart shows the matching row.
 
@@ -282,3 +268,40 @@ Looser rules give more signals, and lost money. Average result of each trade, co
 | 1D | no trades | no trades | 232 trades, −0.12R |
 
 So the strict rules stay, and the lean is shown with its past results beside it.
+
+## 16. What followed each sign on the chart
+
+Also from `tools/lean_history.py`: BTC, ETH and SOL, 15m, 1h, 4h together, price 12 candles later. "Right" means that price went the way traders usually expect. The Learn screen shows these numbers under "Will price go up or down?".
+
+| Sign | Right | Cases | Average move that way |
+|---|---|---|---|
+| block down | 51.6% | 4,155 | −0.15% |
+| block up | 52.4% | 4,189 | −0.00% |
+| bos down | 45.6% | 3,049 | −0.10% |
+| bos up | 46.5% | 3,059 | +0.08% |
+| channel down | 52.7% | 877 | +0.37% |
+| channel up | 48.3% | 993 | +0.10% |
+| choch down | 47.1% | 3,893 | −0.01% |
+| choch up | 48.6% | 3,884 | −0.01% |
+| double down | 46.4% | 377 | +0.06% |
+| double up | 49.0% | 312 | −0.02% |
+| ema down | 47.0% | 2,052 | −0.01% |
+| ema up | 48.8% | 2,027 | +0.09% |
+| flag down | 42.3% | 26 | −0.17% |
+| flag up | 45.8% | 24 | +0.43% |
+| macd down | 49.0% | 7,169 | −0.00% |
+| macd up | 49.7% | 7,192 | +0.04% |
+| rsi down | 49.5% | 2,101 | −0.20% |
+| rsi up | 52.2% | 2,148 | −0.04% |
+| shoulders down | 46.3% | 95 | +0.02% |
+| shoulders up | 59.5% | 116 | +1.14% |
+| sweep down | 51.8% | 2,630 | −0.15% |
+| sweep up | 53.5% | 2,590 | +0.04% |
+| triangle down | 44.6% | 698 | −0.06% |
+| triangle up | 48.1% | 672 | −0.05% |
+| wedge down | 53.1% | 490 | +0.13% |
+| wedge up | 48.9% | 425 | −0.02% |
+| zones down | 50.2% | 8,554 | −0.05% |
+| zones up | 50.7% | 8,686 | +0.08% |
+
+Costs are about 0.14%. A pattern counts when it is confirmed or broken, everything else on the candle where it appears.

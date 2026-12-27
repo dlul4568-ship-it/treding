@@ -6,7 +6,8 @@ import threading
 import time
 from pathlib import Path
 
-from .config import CHOICES, ROOT
+from .config import CHOICES, DEFAULTS, RETIRED, ROOT
+from .hours import NAMES
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS signals(id INTEGER PRIMARY KEY, name TEXT UNIQUE, at REAL, body TEXT, prev TEXT, hash TEXT);
@@ -48,7 +49,11 @@ class Store:
     # settings
     def choices(self) -> dict:
         saved = {r["name"]: json.loads(r["body"]) for r in self.rows("SELECT * FROM settings")}
-        return {**CHOICES, "params": {}, **saved}
+        c = {**CHOICES, "params": {}, **{k: v for k, v in saved.items() if k not in RETIRED}}
+        c["watch"] = [w for w in c["watch"] if w[0] in NAMES] or CHOICES["watch"]        # an older database may hold removed markets
+        c["cost"] = {m: v for m, v in c["cost"].items() if m in NAMES}
+        c["params"] = {k: v for k, v in c["params"].items() if k in DEFAULTS}
+        return c
 
     def choose(self, name, value):
         self.run("INSERT INTO settings VALUES(?,?) ON CONFLICT(name) DO UPDATE SET body=excluded.body", name, json.dumps(value))

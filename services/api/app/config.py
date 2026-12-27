@@ -13,20 +13,19 @@ TIMEFRAMES = {"1m": 60, "5m": 300, "15m": 900, "1h": 3600, "4h": 14400, "1D": 86
 
 CHOICES = {
     "crypto_source": os.environ.get("CRYPTO_SOURCE") if os.environ.get("CRYPTO_SOURCE") in ("binance", "binance-spot", "okx") else "binance",
-    "watch": [["crypto", "BTCUSDT"], ["crypto", "ETHUSDT"], ["crypto", "SOLUSDT"],
-              ["india", "NIFTY 50"], ["india", "BANKNIFTY"], ["india", "RELIANCE"], ["india", "HDFCBANK"],
-              ["us", "SPY"], ["us", "QQQ"], ["us", "AAPL"], ["us", "NVDA"]],
+    "watch": [["crypto", "BTCUSDT"], ["crypto", "ETHUSDT"], ["crypto", "SOLUSDT"]],
     "scan": ["15m", "1h", "4h", "1D"],
-    "cost": {"crypto": 0.07, "india": 0.15, "us": 0.03},      # percent of value for each side: fees plus slippage
-    "mmr": 0.5,                                              # example maintenance margin rate, percent
-    "account": {"crypto": 10000, "india": 500000, "us": 10000},
-    "leverage": 5,
+    "cost": {"crypto": 0.07},      # percent of value for each side: fees plus slippage
     "telegram": False,
     "ai": False,
 }
 
 
-VERSION = "2.1"
+# Settings of removed parts. A device or an older database may still send them, and they are skipped.
+RETIRED = {"account", "leverage", "mmr"}
+RETIRED_PARAMS = ("risk.", "gate.open_skip_min", "gate.close_skip_min")
+
+VERSION = "2.2"
 
 
 def _files():

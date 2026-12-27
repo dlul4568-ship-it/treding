@@ -10,7 +10,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from app import backtest, hours, insight, main, patterns, risk, sources
+from app import backtest, insight, main, patterns, sources
 from app.config import DEFAULTS, DEFAULTS as P, ROOT
 from app.engine import Engine, Trade, trend_at, trend_line
 from app.feed import Feed
@@ -155,17 +155,6 @@ def test_stats_by_hand():
     assert s["drawdown"] == pytest.approx(100 * (1 - 0.99 ** 2)) and backtest.stats([]) == {"trades": 0}
 
 
-# ---- risk ----
-
-def test_risk_matches_the_documented_example():
-    x = risk.plan("crypto", "BTCUSDT", 1, 100_000, 98_500, 10_000, 1, 0.07, 25, 0.4)
-    assert x["size"] == 0.061 and round(x["loss"], 2) == 99.98 and round(x["liquidation"], 2) == 96385.54 and not x["warnings"]
-    assert "DANGER" in risk.plan("crypto", "BTCUSDT", 1, 100_000, 98_500, 10_000, 1, 0.07, 75, 0.4)["warnings"][-1]
-    assert "DANGER" in risk.plan("crypto", "BTCUSDT", -1, 100_000, 101_500, 10_000, 1, 0.07, 75, 0.4)["warnings"][-1]
-    with pytest.raises(ValueError):
-        risk.plan("crypto", "BTCUSDT", 1, 100, 101, 1000, 1, 0.07)
-
-
 # ---- records ----
 
 def test_signals_cannot_be_changed_and_tampering_shows(tmp_path):
@@ -229,40 +218,9 @@ def test_blocked_source_is_an_error_not_demo_data():
     assert e.value.code == "waiting"
 
 
-def test_upstox_india(monkeypatch):
-    monkeypatch.setenv("UPSTOX_TOKEN", "t")
-    day = [["2026-12-24T15:15:00+05:30", 11, 12, 10, 11.5, 700, 0], ["2026-12-24T09:15:00+05:30", 10, 11, 9, 11, 900, 0]]      # newest first
-
-    def reply(r):
-        assert r.headers["authorization"] == "Bearer t" and "NSE_EQ%7CINE002A01018" in r.url.raw_path.decode()
-        return httpx.Response(200, json={"data": {"candles": [] if "intraday" in r.url.path else day}})
-    got, _ = fetch("india", "1h", reply, "RELIANCE", time.time() - 5 * 86400)
-    assert [c[4] for c in got] == [11, 11.5]
-    assert got[0][6] - got[0][0] == H and got[1][6] - got[1][0] == 900           # the last candle ends when the market closes
-    assert not Feed().others["india"].has_volume("NIFTY 50")
-
-
-def test_alpaca_keeps_the_regular_session_and_starts_at_the_open(monkeypatch):
-    monkeypatch.setenv("ALPACA_KEY", "k"), monkeypatch.setenv("ALPACA_SECRET", "s")
-    times = ["13:30", "14:00", "14:30", "15:00", "15:30", "16:00", "20:30", "21:00"]          # New York opens at 14:30 UTC in winter
-    bars = [{"t": f"2026-12-22T{t}:00Z", "o": 10, "h": 12 + k, "l": 9, "c": 11, "v": 100} for k, t in enumerate(times)]
-    got, seen = fetch("us", "1h", lambda r: httpx.Response(200, json={"bars": bars, "next_page_token": None}), "SPY")
-    assert [round((c[6] - c[0]) / 60) for c in got] == [60, 60, 30] and got[0][2] == 15 and got[0][5] == 200
-    assert seen[0].url.params["feed"] == "sip"
-
-
 def test_bad_candles_are_dropped():
     good = (0, 10, 12, 9, 11, 5, 1)
     assert sources.tidy([good, good, (1, 10, 9, 12, 11, 5, 2), (2, float("nan"), 1, 1, 1, 1, 3), (3, 0, 0, 0, 0, 0, 4)]) == [good]
-
-
-def test_market_hours():
-    from datetime import date
-    assert hours.session("india", date(2027, 1, 26)) is None and hours.session("us", date(2027, 11, 27)) is None
-    a, b = hours.session("us", date(2027, 11, 26))
-    assert b - a == 3.5 * H                                                      # early close
-    assert backtest.edge_of_session("india", "15m", hours.session("india", date(2026, 12, 28))[0] + 600, P)
-    assert not hours.state("us", hours.session("us", date(2026, 12, 28))[0] - 60)["open"]
 
 
 # ---- the whole service, on made-up candles served as if by an exchange ----
@@ -378,23 +336,23 @@ def test_settings_are_checked(web):
 
 
 def test_status_never_contains_a_key(web, monkeypatch):
-    monkeypatch.setenv("UPSTOX_TOKEN", "very-secret-token")
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "very-secret-token")
     r = web.get("/api/status")
-    assert r.json()["keys"]["UPSTOX_TOKEN"] is True and "very-secret-token" not in r.text
+    assert r.json()["keys"]["TELEGRAM_BOT_TOKEN"] is True and "very-secret-token" not in r.text
 
 
 def test_chart_answers_and_labels_demo(web):
-    a = web.get("/api/chart?market=india&symbol=NIFTY 50&tf=1h&demo=true").json()
+    a = web.get("/api/chart?market=crypto&symbol=BTCUSDT&tf=1h&demo=true").json()
     assert a["label"] == "DEMO" and a["signals"] == [] and a["similar"] is None and len(a["candles"]) > 900
     assert web.get("/api/chart?market=moon&symbol=X&tf=1h").status_code == 400
-    assert web.get("/api/chart?market=india&symbol=NIFTY 50&tf=1h").json()["code"] == "no_key"       # never demo data in its place
+    assert web.get("/api/chart?market=india&symbol=NIFTY 50&tf=1h").status_code == 400            # removed markets are refused
 
 
 # ---- closing times and devices that remember ----
 
 def test_every_candle_says_when_it_closes(web):
-    a = web.get("/api/chart?market=india&symbol=NIFTY 50&tf=1h&demo=true").json()
-    t = web.get("/api/tail?market=india&symbol=NIFTY 50&tf=1h&demo=true").json()
+    a = web.get("/api/chart?market=crypto&symbol=BTCUSDT&tf=1h&demo=true").json()
+    t = web.get("/api/tail?market=crypto&symbol=BTCUSDT&tf=1h&demo=true").json()
     assert all(len(c) == 7 and 0 < c[6] - c[0] <= 3600 for c in a["candles"] + t["closed"])
     assert abs(a["now"] - time.time()) < 5 and abs(t["now"] - time.time()) < 5
     if t["forming"]:
@@ -404,7 +362,7 @@ def test_every_candle_says_when_it_closes(web):
 def test_a_device_can_tell_that_the_server_forgot(web):
     app = {"X-App": "1"}
     assert web.get("/api/status").json()["forgot"] is True
-    web.post("/api/settings", json={"leverage": 7}, headers=app)
+    web.post("/api/settings", json={"cost": {"crypto": 0.05}}, headers=app)
     assert web.get("/api/status").json()["forgot"] is False
     q = "/api/drawings?market=crypto&symbol=BTCUSDT"
     assert web.get(q).json() is None                                     # never saved: the device may put its copy back
@@ -545,7 +503,8 @@ def test_the_lean_is_the_better_side_with_its_measured_past():
     row = PAST["tf"]["15m"]
     assert (x["side"], x["kind"]) == (1, "clear") and x["past"]["right"] == row["leans"]["buy clear"]["right"] and x["past"]["n"] > 1000
     assert lean({"buy": 20, "sell": 60}, "crypto", "1h")["side"] == -1 and lean({"buy": 20, "sell": 60}, "crypto", "1h")["past"]["usual"] == round(100 - PAST["tf"]["1h"]["usual_up"], 1)
-    assert lean({"buy": 40, "sell": 41}, "crypto", "1h") == {"side": 0, "kind": None, "past": None}
+    assert lean({"buy": 40, "sell": 40.3}, "crypto", "1h") == {"side": 0, "kind": None, "past": None}
+    assert lean({"buy": 40, "sell": 41}, "crypto", "1h") == {"side": -1, "kind": "very slight", "past": None}
     assert lean({"buy": 60, "sell": 20}, "india", "1h")["past"] is None                      # never borrowed from another market
     for tf, r in PAST["tf"].items():                                                        # "it helped" needs even the low end to beat the costs
         for name, c in r["leans"].items():
@@ -563,3 +522,39 @@ def test_a_lean_is_never_logged_as_a_signal(tmp_path):
         await s.log(a)
         return s.store.signals(10)
     assert asyncio.run(go()) == []
+
+
+# ---- removed parts and the signs on the chart ----
+
+def test_settings_of_removed_parts_are_skipped_not_refused(web):
+    """An older device still remembers them. Its other settings must come back anyway."""
+    old = {"account": {"crypto": 5, "india": 5}, "leverage": 7, "mmr": 1, "cost": {"crypto": 0.05, "india": 0.1}, "watch": [["india", "NIFTY 50"], ["crypto", "XRPUSDT"], ["us", "SPY"]], "params": {"risk.risk_pct": 2, "gate.min_score": 70}}
+    assert web.post("/api/settings", json=old, headers={"X-App": "1"}).status_code == 200
+    st = web.get("/api/status").json()
+    assert st["choices"]["watch"] == [["crypto", "XRPUSDT"]] and st["choices"]["cost"] == {"crypto": 0.05} and not {"account", "leverage", "mmr"} & set(st["choices"])
+    assert {p["name"]: p["value"] for p in st["params"] if p["value"] != p["default"]} == {"gate.min_score": 70}
+
+
+def test_an_older_database_opens_without_the_removed_markets(tmp_path):
+    s = Store(tmp_path / "d" / "a.db")
+    s.choose("watch", [["india", "NIFTY 50"], ["us", "SPY"]]), s.choose("cost", {"crypto": 0.1, "us": 0.03}), s.choose("params", {"risk.risk_pct": 2, "swing.left": 4})
+    c = s.choices()
+    assert c["watch"] == [["crypto", "BTCUSDT"], ["crypto", "ETHUSDT"], ["crypto", "SOLUSDT"]] and c["cost"] == {"crypto": 0.1} and c["params"] == {"swing.left": 4}
+
+
+def test_every_sign_in_the_lesson_was_measured():
+    from app.lean import signs
+    text, rows = (ROOT / "services/api/app/static/learn.js").read_text(), signs()["rows"]
+    keys = __import__("re").findall(r'^  \["(\w+)", "[^"]+", \["', text[text.index("const SIGNS"):text.index("function pairs")], __import__("re").M)
+    assert len(keys) == 15 and {f"{k} {w}" for k in keys for w in ("up", "down")} >= set(rows) and sum(r["n"] for r in rows.values()) > 50_000
+
+
+def test_patterns_step_by_step_equal_the_full_answer():
+    rnd, v, cs = random.Random(8), 100.0, []
+    for n in range(700):
+        o, v = v, v + rnd.gauss(0, 1)
+        cs.append((n * 60.0, o, max(o, v) + rnd.random(), min(o, v) - rnd.random(), v, 1.0, n * 60.0 + 60))
+    atr, turns = [2.0] * 700, patterns.pivots(cs, [2.0] * 700, DEFAULTS["pattern.swing_atr"])
+    for i in range(100, 700, 13):
+        known = [p for p in turns if p["at"] <= i]
+        assert patterns.shape(known[-6:], cs, i, 2.0, DEFAULTS) == patterns.find(cs[:i + 1], atr[:i + 1], DEFAULTS)

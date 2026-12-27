@@ -8,14 +8,12 @@
 4. The rules do not repaint: replaying candle by candle equals one full run.
 The production engine (Phase 3) must reproduce these same results.
 """
-import json, math, random, re, unittest
-from datetime import date
+import json, random, re, unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 RULES = json.loads((ROOT / "config/rules.default.json").read_text())
 COSTS = json.loads((ROOT / "config/costs.default.json").read_text())
-MARKETS = json.loads((ROOT / "config/markets.json").read_text())
 DOC = (ROOT / "docs/3-signal-rules.md").read_text()
 P = {f"{g}.{k}": v["value"] for g, items in RULES["params"].items() for k, v in items.items()}
 
@@ -105,14 +103,6 @@ def analyse(c):
 
 # ---- risk arithmetic ------------------------------------------------------------------
 
-def position_size(account, risk_pct, entry, stop, cost_side_pct, step):
-    per_unit = abs(entry - stop) + (entry + stop) * cost_side_pct / 100
-    size = math.floor(account * risk_pct / 100 / per_unit / step + 1e-9) * step
-    return size, per_unit, size * per_unit
-
-def liquidation(entry, lev, mmr, long=True):
-    return entry * (1 - 1/lev) / (1 - mmr) if long else entry * (1 + 1/lev) / (1 + mmr)
-
 def from_closes(closes, wick=0.2):
     out, prev = [], closes[0]
     for x in closes:
@@ -137,25 +127,8 @@ class DocsMatchSettings(unittest.TestCase):
         self.assertEqual(sum(v for k, v in P.items() if k.startswith("weights.")), 100)
         self.assertEqual(P["backtest.train_pct"] + P["backtest.validate_pct"] + P["backtest.test_pct"], 100)
 
-    def test_holidays_are_weekdays(self):
-        for m in ("NSE_BSE", "US"):
-            for d in MARKETS[m]["holidays"]["2027"]:
-                self.assertLess(date.fromisoformat(d).weekday(), 5, f"{m} {d}")
-
-
 class WorkedExamples(unittest.TestCase):
     side = COSTS["crypto_perp"]["taker_pct"] + COSTS["crypto_perp"]["slippage_pct"]
-
-    def test_position_size(self):
-        size, per_unit, loss = position_size(10_000, P["risk.risk_pct"], 100_000, 98_500, self.side, 0.001)
-        self.assertAlmostEqual(size, 0.061); self.assertAlmostEqual(per_unit, 1638.95, 2); self.assertAlmostEqual(loss, 99.98, 2)
-
-    def test_liquidation_warning(self):
-        self.assertAlmostEqual(liquidation(100_000, 25, .004), 96_385.54, 2)
-        self.assertAlmostEqual(liquidation(100_000, 75, .004), 99_062.92, 2)
-        self.assertLess(liquidation(100_000, 25, .004), 98_500)      # stop is reached first
-        self.assertGreater(liquidation(100_000, 75, .004), 98_500)   # liquidated first: warn
-        self.assertGreater(liquidation(100_000, 25, .004, long=False), 100_000)
 
     def test_cost_gate_minimum_stop(self):
         self.assertAlmostEqual(2 * self.side, 0.14)

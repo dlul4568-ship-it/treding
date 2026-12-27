@@ -11,10 +11,10 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from . import hours, insight, login
-from .config import DEFAULTS, LIMITS, TIMEFRAMES, VERSION, key
-from .lean import looser
-from .service import KEYS, Service
-from .sources import INDIA, SourceError
+from .config import DEFAULTS, LIMITS, RETIRED, RETIRED_PARAMS, TIMEFRAMES, VERSION, key
+from .lean import looser, signs
+from .service import Service
+from .sources import SourceError
 
 STATIC = Path(__file__).parent / "static"
 WATCH = True                    # the background scan; tests switch it off
@@ -138,9 +138,9 @@ def check(market: str, symbol: str, tf: str = "1h"):
 async def status(request: Request):
     s, now = service(request), time.time()
     c = s.choices()
-    return {"version": VERSION, "hosted": login.ONLINE, "platform": login.PLATFORM, "user": login.user() if login.ONLINE else "", "choices": {k: v for k, v in c.items() if not k.startswith("_")}, "timeframes": [t for t in TIMEFRAMES if t != "1W"], "rules": s.rules_id(), "forgot": not s.store.rows("SELECT 1 FROM settings WHERE name NOT LIKE '!_%' ESCAPE '!' LIMIT 1"), "problem": s.problem, "crypto_note": s.feed.note, "looser": looser(), "spot_instead": bool(s.feed.gone_spot), "help": any(t > time.time() for t in s.feed.web.paused.values()), "india": list(INDIA),
-            "markets": {m: {**{k: v for k, v in hours.state(m, now).items() if k != "session"}, "ready": s.ready(m), "source": s.feed.adapter(m).name, "needs": KEYS.get(m, ()), "calendar_ok": hours.known_year(m, now)} for m in hours.NAMES},
-            "keys": {n: bool(key(n)) for n in ("UPSTOX_TOKEN", "ALPACA_KEY", "TELEGRAM_BOT_TOKEN", "ANTHROPIC_API_KEY")},
+    return {"version": VERSION, "hosted": login.ONLINE, "platform": login.PLATFORM, "user": login.user() if login.ONLINE else "", "choices": {k: v for k, v in c.items() if not k.startswith("_")}, "timeframes": [t for t in TIMEFRAMES if t != "1W"], "rules": s.rules_id(), "forgot": not s.store.rows("SELECT 1 FROM settings WHERE name NOT LIKE '!_%' ESCAPE '!' LIMIT 1"), "problem": s.problem, "crypto_note": s.feed.note, "looser": looser(), "signs": signs(), "spot_instead": bool(s.feed.gone_spot), "help": any(t > time.time() for t in s.feed.web.paused.values()),
+            "markets": {m: {**{k: v for k, v in hours.state(m, now).items() if k != "session"}, "source": s.feed.adapter(m).name} for m in hours.NAMES},
+            "keys": {n: bool(key(n)) for n in ("TELEGRAM_BOT_TOKEN", "ANTHROPIC_API_KEY")},
             "params": [{"name": k, "value": s.params()[k], "default": DEFAULTS[k], "min": LIMITS[k][0], "max": LIMITS[k][1], "label": LIMITS[k][2]} for k in DEFAULTS],
             "gaps": s.store.rows("SELECT * FROM gaps ORDER BY id DESC LIMIT 10")}
 
@@ -172,7 +172,7 @@ async def prices(request: Request):
     s, out = service(request), {}
     for market in hours.NAMES:
         symbols = [x for m, x in s.choices()["watch"] if m == market]
-        if symbols and s.ready(market):
+        if symbols:
             try:
                 out[market] = await s.feed.prices(market, symbols)
             except SourceError:
@@ -236,14 +236,6 @@ async def backtest_result(request: Request, market: str, symbol: str, tf: str):
 
 # ---------- your own records ----------
 
-@app.get("/api/size")
-async def size(request: Request, market: str, symbol: str, side: int, entry: float, stop: float, account: float | None = None, risk_pct: float | None = None, leverage: float | None = None, target: float | None = None):
-    check(market, symbol)
-    if side not in (1, -1):
-        raise ValueError("Side must be buy or sell.")
-    return service(request).size(market, symbol, side, entry, stop, account, risk_pct, leverage, target)
-
-
 @app.get("/api/alerts")
 async def alerts(request: Request):
     return service(request).store.rows("SELECT * FROM alerts ORDER BY id DESC LIMIT 100")
@@ -297,7 +289,10 @@ async def settings(request: Request, body: dict):
     now = s.choices()
     new = {}
     for name, value in body.items():
+        if name in RETIRED:
+            continue
         if name == "params":
+            value = {k: v for k, v in value.items() if not k.startswith(RETIRED_PARAMS)}
             for k, v in value.items():
                 low, high, label = LIMITS[k] if k in LIMITS else (None, None, None)
                 if label is None or not low <= float(v) <= high:
@@ -306,19 +301,17 @@ async def settings(request: Request, body: dict):
         elif name == "crypto_source" and value in s.feed.crypto:
             new[name] = value
         elif name == "watch":
+            value = [(m, x) for m, x in value if m not in ("india", "us")]          # markets of older versions
             for m, x in value:
                 check(m, x)
             new[name] = [[m, x.strip().upper() if "|" not in x else x.strip()] for m, x in value][:40]
         elif name == "scan":
             new[name] = [t for t in TIMEFRAMES if t in value and t != "1W"]
-        elif name in ("cost", "account"):
-            if any(m not in hours.NAMES or not (0 <= float(v) <= 5 if name == "cost" else 0 < float(v) < 1e12) for m, v in value.items()):
-                raise ValueError("Costs must be between 0 and 5 percent, and accounts above zero.")
-            new[name] = {**now[name], **{m: float(v) for m, v in value.items()}}
-        elif name in ("mmr", "leverage"):
-            if not (0 < float(value) <= 20 if name == "mmr" else 1 <= float(value) <= 200):
-                raise ValueError("That value is out of range.")
-            new[name] = float(value)
+        elif name == "cost":
+            value = {m: float(v) for m, v in value.items() if m in hours.NAMES}
+            if any(not 0 <= v <= 5 for v in value.values()):
+                raise ValueError("Costs must be between 0 and 5 percent.")
+            new[name] = {**now[name], **value}
         elif name in ("telegram", "ai"):
             new[name] = bool(value)
         else:

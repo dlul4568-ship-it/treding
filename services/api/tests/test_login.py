@@ -42,7 +42,7 @@ def test_every_private_address_is_shut_without_signing_in(site):
             r = site.request(method, path.replace("{number}", "1"), headers=APP, json={} if method == "POST" else None)
             assert r.status_code == 401 and r.json()["code"] == "sign_in", (method, path)
             checked += 1
-    assert checked >= 20
+    assert checked >= 19
     assert "Sign in" in site.get("/").text
 
 

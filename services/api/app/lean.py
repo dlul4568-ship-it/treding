@@ -13,8 +13,10 @@ def strength(lead):
 def lean(scores, market, tf):
     lead = scores["buy"] - scores["sell"]
     kind, side = strength(abs(lead)), "buy" if lead > 0 else "sell"
-    if not kind:
+    if abs(lead) < 0.5:
         return {"side": 0, "kind": None, "past": None}
+    if not kind:                                            # shown, but too close to have been measured
+        return {"side": 1 if lead > 0 else -1, "kind": "very slight", "past": None}
     row = PAST["tf"].get(tf) if market == "crypto" else None
     past = None
     if row:
@@ -27,3 +29,8 @@ def lean(scores, market, tf):
 def looser():
     """What signals from looser rules would have earned: {timeframe: {rules: {trades, average_r, won}}}."""
     return {tf: row["looser"] for tf, row in PAST["tf"].items()}
+
+
+def signs():
+    """How often price went the expected way after each sign on the chart."""
+    return {**PAST["signs"], "cost": PAST["cost"]}

@@ -32,9 +32,7 @@ export const NA = "Not available";
 export const fmt = (v, options) => (v == null ? NA : new Intl.NumberFormat("en-IN", options).format(v));
 export const priceDigits = (v) => (v == null || Math.abs(v) >= 1 ? 2 : Math.min(10, 3 - Math.floor(Math.log10(Math.abs(v) || 1))));
 export const price = (v) => fmt(v, { minimumFractionDigits: Math.min(2, priceDigits(v)), maximumFractionDigits: priceDigits(v) });
-export const inr = (v, digits = 2) => fmt(v, { style: "currency", currency: "INR", minimumFractionDigits: 2, maximumFractionDigits: Math.max(2, digits) });
 export const usdt = (v, digits = 2) => (v == null ? NA : fmt(v, { minimumFractionDigits: 2, maximumFractionDigits: Math.max(2, digits) }) + " USDT");
-export const money = { crypto: (v) => usdt(v), india: (v) => inr(v), us: (v) => fmt(v, { style: "currency", currency: "USD" }) };
 export const pct = (v) => (v == null ? "" : fmt(Math.abs(v), { maximumFractionDigits: 2 }) + "%");
 export const rText = (v) => (v == null ? NA : `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(2)}R`);
 export const when = (s, o = { dateStyle: "medium", timeStyle: "short" }) => (s ? new Date(s * 1000).toLocaleString(undefined, o) : NA);
@@ -51,7 +49,7 @@ export const move = (v) => (v == null ? el("span", { className: "muted" }, "no 2
 export const TREND = { 1: ["▲ up", "up"], 0: ["■ sideways", ""], "-1": ["▼ down", "down"] };
 export const trend = (t) => { const [text, cls] = TREND[t] || ["? unknown", ""]; return el("span", { className: `mark ${cls}` }, text); };
 export const SETUPS = { sweep: "Sweep reversal", retest: "Break and retest", pullback: "Trend pullback" };
-export const MARKETS = { crypto: "Crypto", india: "India", us: "US" };
+export const MARKETS = { crypto: "Crypto" };
 export const call = (d) => (d === "BUY" ? el("span", { className: "mark up" }, "▲ BUY") : d === "SELL" ? el("span", { className: "mark down" }, "▼ SELL") : el("span", { className: "mark quiet" }, "■ NO TRADE"));
 /* The side with the higher score. It is shown when the strict rules give no signal. */
 export const lean = (x) => (!x?.side ? el("span", { className: "mark quiet" }, "■ No lean") : el("span", { className: `mark ${x.side === 1 ? "up" : "down"}` }, x.side === 1 ? "▲ Leans BUY" : "▼ Leans SELL"));
@@ -88,8 +86,7 @@ export function svg(tag, props = {}, ...children) {
   for (const [k, v] of Object.entries(props)) node.setAttribute(k, v);
   node.append(...children); return node;
 }
-export const logo = () => svg("svg", { viewBox: "0 0 48 48", "aria-hidden": "true" }, svg("rect", { width: 48, height: 48, rx: 13, fill: "var(--raised)" }),
-  svg("path", { d: "M14 12v24M24 9v27M34 14v24", stroke: "var(--soft)", "stroke-width": 2, "stroke-linecap": "round" }), svg("rect", { x: 10.5, y: 21, width: 7, height: 11, rx: 1.5, fill: "var(--down)" }), svg("rect", { x: 20.5, y: 14, width: 7, height: 14, rx: 1.5, fill: "var(--up)" }), svg("rect", { x: 30.5, y: 19, width: 7, height: 12, rx: 1.5, fill: "var(--accent)" }));
+export const logo = () => svg("svg", { viewBox: "0 0 48 48", role: "img", "aria-label": "CT" }, svg("rect", { width: 48, height: 48, rx: 13, fill: "#15233f" }), svg("text", { x: 24.4, y: 33.4, "text-anchor": "middle", "font-size": 27, "font-weight": 800, "font-family": '"Anek Latin", system-ui, sans-serif', "letter-spacing": -0.6 }, svg("tspan", { fill: "#eef2fa" }, "C"), svg("tspan", { fill: "#4fd0bf" }, "T")));
 let count = 0;
 /* The recent path of a price. Decoration beside the number, so it is hidden from screen readers. */
 export function spark(values, cls = "") {

@@ -75,7 +75,7 @@ At the end it prints your address, such as `https://203-0-113-10.sslip.io`. Open
 
 ## 4. Add your keys, if you use any
 
-Crypto needs no key. For Indian or US markets, Telegram or AI wording, open the key file on the server:
+Crypto needs no key. For Telegram or AI wording, open the key file on the server:
 
 ```bash
 nano /opt/trading-analyst/.env
