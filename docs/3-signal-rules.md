@@ -289,6 +289,8 @@ Also from `tools/lean_history.py`: BTC, ETH and SOL, 15m, 1h, 4h together, price
 | ema up | 48.8% | 2,027 | +0.09% |
 | flag down | 42.3% | 26 | −0.17% |
 | flag up | 45.8% | 24 | +0.43% |
+| gap down | 50.0% | 6,835 | −0.05% |
+| gap up | 50.6% | 6,934 | +0.10% |
 | macd down | 49.0% | 7,169 | −0.00% |
 | macd up | 49.7% | 7,192 | +0.04% |
 | rsi down | 49.5% | 2,101 | −0.20% |
@@ -301,7 +303,28 @@ Also from `tools/lean_history.py`: BTC, ETH and SOL, 15m, 1h, 4h together, price
 | triangle up | 48.1% | 672 | −0.05% |
 | wedge down | 53.1% | 490 | +0.13% |
 | wedge up | 48.9% | 425 | −0.02% |
-| zones down | 50.2% | 8,554 | −0.05% |
-| zones up | 50.7% | 8,686 | +0.08% |
+| zones down | 50.4% | 3,138 | −0.08% |
+| zones up | 52.3% | 3,153 | +0.02% |
 
 Costs are about 0.14%. A pattern counts when it is confirmed or broken, everything else on the candle where it appears.
+
+## 17. Testing your own strategy
+
+Code: `services/api/app/strategy.py`. Backtest, My strategy.
+
+- **Entry:** all chosen rules must be true on a closed candle, and not all of them on the candle before. Signs that "just happened" may be a few candles old (3, unless you change it). The trade starts at the open of the next candle. One trade at a time for each coin.
+- **Exit:** a stop measured in ATR, a target as a multiple of the risk (or none), an optional stop that follows each close by the same distance, and a time limit. If one candle reaches stop and target, the stop counts. If a candle opens past the stop, the worse price counts.
+- **Costs:** the percentage from Settings on both sides, and real funding payments where the source has them.
+- **Locked part:** the last 20% of the history is hidden until you ask for it. The range of its average is widened for every different idea you have opened there on that timeframe. Trades across the border are left out.
+- **Chance:** 400 entries drawn at random for each coin, with the same exits and costs. An idea that is not better than this has no useful entry rule.
+- **Passed** needs all four: at least 100 trades in the locked part, an average above zero even at the low end of its range, a profit factor of at least 1.1, and 4 of 6 equal periods in profit.
+
+Tests check that no rule changes when later candles are cut off, and that random prices give about zero.
+
+The four example ideas on BTC, ETH and SOL (Binance spot, up to 27 December 2026, no funding) did not pass. The best was Breakout on 4h with +0.21R for each trade, and entries by chance with the same exits earned the same.
+
+**In your own words.** With an Anthropic key, Claude can turn a sentence into these rules. It receives only that sentence and the list of rules, never prices or results. Every value is checked before it reaches the form.
+
+## 18. The signal record on free hosting
+
+A free server forgets its database at each restart. Every device that opens the app keeps a copy of the signal record and hands back what is missing. The server refuses a row whose seal or contents do not fit, and never changes a row it has. The seal finds damage. It cannot stop the owner of a device from inventing a record for themselves.

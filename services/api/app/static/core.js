@@ -115,6 +115,17 @@ async function putBack(data) {
 }
 export async function status(fresh = false) { if (!kept || fresh || Date.now() - kept.at > 60000) kept = { at: Date.now(), data: await putBack(await load("/api/status")) }; return kept.data; }
 export async function change(settings) { await send("/api/settings", settings); keep.set("settings", { ...keep.get("settings", {}), ...settings }); return status(true); }
+/* The signal record. Each device keeps a copy and hands back what the server has forgotten. A row is never changed, only added. */
+export async function syncRecord() {
+  const here = await load("/api/record"), mine = keep.get("record", { signals: [], events: [], gaps: [] }), id = (e) => `${e.name}|${e.event}`, pause = (g) => `${Math.round(g.begin)}|${Math.round(g.finish)}`;
+  const missing = (list, other, key) => { const have = new Set(other.map(key)); return list.filter((x) => !have.has(key(x))); };
+  const back = { signals: missing(mine.signals, here.signals, (s) => s.name), events: missing(mine.events, here.events, id), gaps: missing(mine.gaps, here.gaps, pause) };
+  let all = here;
+  if (back.signals.length || back.events.length || back.gaps.length) { await send("/api/record", back); all = await load("/api/record"); }
+  const signals = [...all.signals, ...missing(mine.signals, all.signals, (s) => s.name)].sort((a, b) => a.at - b.at).slice(-900), names = new Set(signals.map((s) => s.name));
+  keep.set("record", { signals, events: [...all.events, ...missing(mine.events, all.events, id)].filter((e) => names.has(e.name)), gaps: [...all.gaps, ...missing(mine.gaps, all.gaps, pause)].sort((a, b) => a.begin - b.begin).slice(-100) });
+  return all;
+}
 export const color = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
 const open = new Set();

@@ -8,7 +8,8 @@ This gives the app a web address, so you can open it from your phone or any comp
 | Opening it | [About a minute after 15 idle minutes](https://render.com/docs/free) | Straight away |
 | Signals and Telegram alerts all day | No, it sleeps | Yes |
 | Watchlist, drawings, rule changes | Forgotten at every restart, then put back by the device you changed them on | Kept |
-| Price alerts, signal history | [Lost at every restart](https://render.com/docs/free) | Kept |
+| Signal record | Forgotten at every restart, then put back by any device that saw it | Kept |
+| Price alerts | [Lost at every restart](https://render.com/docs/free) | Kept |
 | Your own domain | Yes | Yes |
 
 # A. Render, from GitHub

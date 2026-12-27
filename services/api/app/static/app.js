@@ -1,11 +1,12 @@
-import { $, el, load, send, keep, toast, status, logo, APP_NAME } from "/static/core.js";
+import { $, el, load, send, syncRecord, keep, toast, status, logo, APP_NAME } from "/static/core.js";
 import * as chart from "/static/chart.js";
 import * as pages from "/static/pages.js";
 import * as learn from "/static/learn.js";
+import * as tester from "/static/tester.js";
 
 const ICONS = { home: "M4 11 12 4l8 7v9h-5v-6H9v6H4z", chart: "M6 4v16M6 8h0M12 7v13M18 3v14M4 8h4v7H4zM10 10h4v6h-4zM16 6h4v7h-4z", scan: "M4 6h16M4 12h10M4 18h6M17 14a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM19.5 19.5 22 22", test: "M4 20V4M4 20h16M7 15l4-5 3 3 5-7", learn: "M4 5.5c3-1.200 5.500-1 8 .8 2.500-1.800 5-2 8-.8V18c-3-1.200-5.500-1-8 .8-2.500-1.800-5-2-8-.8zM12 6.300v12.500", settings: "M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4" };
 const PAGES = [["", "Home", "home", pages.home], ["chart", "Chart", "chart", chart.show], ["scanner", "Scanner", "scan", pages.scanner], ["backtest", "Backtest", "test", pages.backtest],
-  ["learn", "Learn", "learn", learn.show], ["settings", "Settings", "settings", pages.settings], ["signals", "", "", pages.signals]];
+  ["learn", "Learn", "learn", learn.show], ["settings", "Settings", "settings", pages.settings], ["signals", "", "", pages.signals], ["tester", "", "", tester.show]];
 
 function icon(d) {
   const ns = "http://www.w3.org/2000/svg", s = document.createElementNS(ns, "svg"), p = document.createElementNS(ns, "path");
@@ -19,8 +20,8 @@ async function go() {
   const page = PAGES.find((p) => p[0] === name) || PAGES[0];
   if (leave) leave();
   leave = null;
-  for (const a of $("nav").querySelectorAll("a")) a.dataset.page === page[0] ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
-  document.title = `${page[1] || "Signal log"} · ${APP_NAME}`;
+  for (const a of $("nav").querySelectorAll("a")) a.dataset.page === ({ tester: "backtest", signals: "scanner" }[page[0]] ?? page[0]) ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
+  document.title = `${page[1] || { tester: "My strategy", signals: "Signal record" }[page[0]]} · ${APP_NAME}`;
   const place = el("div", { className: "page " + (name || "home") });
   $("main").replaceChildren(place);
   let done = null;
@@ -46,6 +47,8 @@ async function notices() {
   } catch { /* the screen itself shows when the app is not answering */ }
 }
 setInterval(notices, 8000); notices();
+const copy = () => { if (!document.hidden) syncRecord().catch(() => {}); };
+setInterval(copy, 60000); copy();
 
 /* When Binance pauses the server's shared address, this page reads the public prices itself and hands them to the server. Reading only, and only these two addresses. */
 const PRICES = ["https://fapi.binance.com/", "https://data-api.binance.vision/"], rest = (ms) => new Promise((r) => setTimeout(r, ms));

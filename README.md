@@ -47,7 +47,7 @@ Paste each key after its `=` sign, save, and refresh the page. No restart is nee
 | For | What to do | Names in `.env` |
 |---|---|---|
 | **Telegram alerts** | In Telegram, message @BotFather, send `/newbot` and copy the token. Send your new bot any message, then get your chat ID, for example from @userinfobot. Then switch alerts on in Settings | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` |
-| **AI wording** | Optional and paid. The app explains charts without it | `ANTHROPIC_API_KEY` |
+| **Claude** | Optional and paid. Turns your trading idea in plain words into rules for the tester, and can word the chart explanations (not for Binance prices) | `ANTHROPIC_API_KEY` |
 
 **Updating from an older version:** stop the app, then unzip the new version over the old folder and choose to replace the files. Your keys (`.env`) and records (`data`) are not in the zip, so they stay. If your computer makes a second folder instead, copy `.env` and `data` from the old one.
 
@@ -60,7 +60,7 @@ Paste each key after its `=` sign, save, and refresh the page. No restart is nee
 | **Home** | Your first watched market, running signals and every other watched market |
 | **Chart** | Live price every second, a countdown to the close of the current candle, automatic zones, and the name of the chart pattern price is making, such as a double top or a triangle. It opens on 15m with candles. The list beside LIVE switches to bars or hollow candles. **Layers** switches each drawing or indicator on and off, **Draw** has five tools, **Alert** sets a price alert. **Rotate** (on a computer: Full screen) shows it wide on a phone. BUY or SELL stands beside the price: solid for a signal, outlined for a lean. The panel shows the reasons and a plain-English explanation |
 | **Scanner** | All watched symbols and timeframes, with filters. The signal log is here too |
-| **Backtest** | Tests the rules on years of history and says plainly whether they had an edge |
+| **Backtest** | Tests the app's rules on years of history and says plainly whether they had an edge. **My strategy** does the same with your own rules, keeps the last 20% locked for a final check, and compares you with chance |
 | **Learn** | What gap, part filled, sweep, BOS, CHoCH, order block and every other word means, with drawings |
 | **Settings** | Connections, watchlist, costs, alerts, colours and every rule |
 

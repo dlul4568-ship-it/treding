@@ -25,7 +25,7 @@ CHOICES = {
 RETIRED = {"account", "leverage", "mmr"}
 RETIRED_PARAMS = ("risk.", "gate.open_skip_min", "gate.close_skip_min")
 
-VERSION = "2.2"
+VERSION = "2.3"
 
 
 def _files():

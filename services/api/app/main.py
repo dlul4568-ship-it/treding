@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import hours, insight, login
+from . import hours, insight, login, strategy
 from .config import DEFAULTS, LIMITS, RETIRED, RETIRED_PARAMS, TIMEFRAMES, VERSION, key
 from .lean import looser, signs
 from .service import Service
@@ -26,6 +26,7 @@ async def lifespan(app: FastAPI):
     app.state.door = login.Door(app.state.service.store)
     if WATCH:
         await app.state.service.feed.settle()
+        app.state.key_check = asyncio.create_task(insight.check_key())
     task = asyncio.create_task(app.state.service.watch()) if WATCH else None
     yield
     if task:
@@ -138,7 +139,7 @@ def check(market: str, symbol: str, tf: str = "1h"):
 async def status(request: Request):
     s, now = service(request), time.time()
     c = s.choices()
-    return {"version": VERSION, "hosted": login.ONLINE, "platform": login.PLATFORM, "user": login.user() if login.ONLINE else "", "choices": {k: v for k, v in c.items() if not k.startswith("_")}, "timeframes": [t for t in TIMEFRAMES if t != "1W"], "rules": s.rules_id(), "forgot": not s.store.rows("SELECT 1 FROM settings WHERE name NOT LIKE '!_%' ESCAPE '!' LIMIT 1"), "problem": s.problem, "crypto_note": s.feed.note, "looser": looser(), "signs": signs(), "spot_instead": bool(s.feed.gone_spot), "help": any(t > time.time() for t in s.feed.web.paused.values()),
+    return {"version": VERSION, "hosted": login.ONLINE, "platform": login.PLATFORM, "user": login.user() if login.ONLINE else "", "choices": {k: v for k, v in c.items() if not k.startswith("_")}, "timeframes": [t for t in TIMEFRAMES if t != "1W"], "rules": s.rules_id(), "forgot": not s.store.rows("SELECT 1 FROM settings WHERE name NOT LIKE '!_%' ESCAPE '!' LIMIT 1"), "problem": s.problem, "crypto_note": s.feed.note, "claude": insight.STATE["claude"], "looser": looser(), "signs": signs(), "spot_instead": bool(s.feed.gone_spot), "help": any(t > time.time() for t in s.feed.web.paused.values()),
             "markets": {m: {**{k: v for k, v in hours.state(m, now).items() if k != "session"}, "source": s.feed.adapter(m).name} for m in hours.NAMES},
             "keys": {n: bool(key(n)) for n in ("TELEGRAM_BOT_TOKEN", "ANTHROPIC_API_KEY")},
             "params": [{"name": k, "value": s.params()[k], "default": DEFAULTS[k], "min": LIMITS[k][0], "max": LIMITS[k][1], "label": LIMITS[k][2]} for k in DEFAULTS],
@@ -232,6 +233,46 @@ async def backtest_result(request: Request, market: str, symbol: str, tf: str):
     job = {k: v for k, v in s.jobs.get(name, {"state": "none", "text": ""}).items() if k != "task"}
     last = s.store.rows("SELECT body FROM runs WHERE name=? ORDER BY id DESC LIMIT 1", name)
     return {"job": job, "result": json.loads(last[0]["body"]) if last else None, "rules": s.rules_id()}
+
+
+@app.get("/api/tester")
+async def tester(request: Request, id: str = ""):
+    """Without an id: what a strategy can be made of. With one: how that test is doing."""
+    if not id:
+        return {"rules": [{"key": k, "name": n, "kind": kind, "value": v, "min": lo, "max": hi} for k, (n, kind, v, lo, hi) in strategy.RULES.items()], "exits": {k: v for k, (v, _, _) in strategy.EXITS.items()}, "days": strategy.DAYS}
+    job = service(request).tests.get(id)
+    if not job:
+        return {"state": "failed", "text": "The server was restarted, so this test is gone. Please run it again.", "result": None}
+    return {k: v for k, v in job.items() if k != "task"}
+
+
+@app.post("/api/tester")
+async def start_tester(request: Request, body: dict):
+    symbols = list(dict.fromkeys(str(x).upper() for x in body.get("symbols", [])))[:6]
+    if not symbols:
+        raise ValueError("Choose at least one coin.")
+    for x in symbols:
+        check("crypto", x)
+    return {"id": service(request).start_test(body.get("plan", {}), symbols, str(body.get("tf")), min(1000, max(1, int(body.get("tries", 1)))))}
+
+
+@app.post("/api/tester/words")
+async def words(request: Request, body: dict):
+    return await insight.plan_from_words(str(body.get("text", "")))
+
+
+@app.get("/api/record")
+async def record(request: Request):
+    return service(request).store.record()
+
+
+@app.post("/api/record")
+async def put_back(request: Request, body: dict):
+    """A device hands back signals that this server has forgotten. Rows that are here never change."""
+    try:
+        return {"added": service(request).store.put_back(body)}
+    except (KeyError, TypeError, AttributeError, OverflowError):
+        raise ValueError("That copy of the record is damaged.") from None
 
 
 # ---------- your own records ----------

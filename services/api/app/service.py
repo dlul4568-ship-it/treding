@@ -3,12 +3,12 @@ import asyncio
 import hashlib
 import json
 import time
+from collections import OrderedDict
 
 import httpx
 
-from . import backtest, hours
+from . import backtest, hours, patterns, strategy
 from .config import DEFAULTS, HIGHER, RULES, TIMEFRAMES, key
-from . import patterns
 from .engine import C, H, L, SETUP_NAMES, T, X, Engine, Trade, trend_at, trend_line
 from .feed import Feed
 from .lean import lean
@@ -28,6 +28,7 @@ class Service:
     def __init__(self, store: Store | None = None, feed: Feed | None = None):
         self.store = store or Store()
         self.said = ""
+        self.studies, self.tests, self.count = OrderedDict(), OrderedDict(), 0
         self.feed = feed or Feed(self.store.choices()["crypto_source"])
         self.memory, self.latest, self.jobs, self.problem = {}, {}, {}, ""
         self.task = None
@@ -331,4 +332,58 @@ class Service:
         except SourceError as e:
             job |= {"state": "failed", "text": e.message}
         except Exception as e:
+            job |= {"state": "failed", "text": f"The test stopped because of a problem in the app ({type(e).__name__})."}
+
+    # ---------- your own strategy ----------
+
+    def start_test(self, plan, symbols, tf, tries):
+        plan = strategy.tidy(plan)
+        if tf not in strategy.DAYS:
+            raise ValueError(f"Strategies can be tested on {', '.join(strategy.DAYS)}.")
+        if any(t["state"] == "running" for t in self.tests.values()):
+            raise ValueError("A test is already running. Wait until it is done.")
+        self.count += 1
+        number = f"{int(time.time())}-{self.count}"
+        job = self.tests[number] = {"state": "running", "text": "Starting…", "result": None}
+        while len(self.tests) > 4:
+            self.tests.popitem(last=False)
+        job["task"] = asyncio.create_task(self._test(job, plan, symbols, tf, tries))
+        return number
+
+    async def _studied(self, job, symbol, tf, params):
+        """The slow part, kept for a few hours: changing a rule then takes a moment, not a minute."""
+        k = (self.feed.adapter("crypto").name, symbol, tf, self.rules_id())
+        kept = self.studies.get(k)
+        if kept and time.time() - kept[0] < 3 * 3600:
+            self.studies.move_to_end(k)
+            return kept[1], kept[2]
+        days, h = strategy.DAYS[tf], HIGHER[tf][0]
+        job["text"] = f"{symbol}: downloading history…"
+        candles = await self.feed.history("crypto", symbol, tf, days)
+        if len(candles) < params["gate.warmup"] + 200:
+            raise SourceError("short", f"{symbol} has only {len(candles)} candles on {tf}. Choose another timeframe or coin.")
+        higher = await self.feed.history("crypto", symbol, h, days + 150 * TIMEFRAMES[h] / 86400) if h else None
+        funding = await self.feed.funding("crypto", symbol, days)
+        if self.feed.adapter("crypto").name != k[0]:
+            raise SourceError("changed", "The price source changed during the test. Please run it again.")
+        job["text"] = f"{symbol}: reading {len(candles):,} candles…"
+        found = await asyncio.to_thread(strategy.study, candles, higher, params)
+        self.studies[k] = (time.time(), found, funding)
+        while len(self.studies) > 4:                        # keeps the memory of a small server free
+            self.studies.popitem(last=False)
+        return found, funding
+
+    async def _test(self, job, plan, symbols, tf, tries):
+        params = self.params()
+        try:
+            ready = {}
+            for symbol in symbols:
+                ready[symbol] = await self._studied(job, symbol, tf, params)
+            job["text"] = "Replaying your rules…"
+            r = await asyncio.to_thread(strategy.report, plan, ready, params, self.choices()["cost"]["crypto"], tf, tries)
+            job |= {"state": "done", "text": "", "result": {**r, "source": self.feed.adapter("crypto").name}}
+        except SourceError as e:
+            job |= {"state": "failed", "text": e.message}
+        except Exception as e:
+            print(f"Strategy test failed: {type(e).__name__}: {e}", flush=True)
             job |= {"state": "failed", "text": f"The test stopped because of a problem in the app ({type(e).__name__})."}

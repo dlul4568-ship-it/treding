@@ -1,6 +1,6 @@
 /* Home, scanner, backtest, signal log and settings. */
 import * as LWC from "/static/vendor/lightweight-charts.mjs";
-import { outcome, DEFAULT_TF, change, el, fill, load, send, keep, status, color, price, fmt, rText, when, trend, call, badge, tile, note, muted, box, button, link, field, select, table, toast, busy, problem, mark, move, spark, chips, pull, result, row, cell, SETUPS, MARKETS, NA, svg, logo, guard } from "/static/core.js";
+import { syncRecord, outcome, DEFAULT_TF, change, el, fill, load, send, keep, status, color, price, fmt, rText, when, trend, call, badge, tile, note, muted, box, button, link, field, select, table, toast, busy, problem, mark, move, spark, chips, pull, result, row, cell, SETUPS, MARKETS, NA, svg, logo, guard } from "/static/core.js";
 
 const short = (x) => x.split("|").pop();
 const to = (r) => `#/chart/${r.market}/${encodeURIComponent(r.symbol)}/${r.tf}`;
@@ -56,7 +56,7 @@ export async function home(place) {
 export async function scanner(place) {
   const st = await status(), need = st.params.find((p) => p.name === "gate.min_score").value, f = keep.get("scan", { market: "", tf: "", what: "" }), body = el("div", {}, busy("Scanning…"));
   const pick = (k, options) => select(options, f[k], (v) => { f[k] = v; keep.set("scan", f); draw(); });
-  fill(place, top("Scanner", el("span", { className: "grow" }), link("Signal log", "#/signals")), box(null, el("div", { className: "fields" }, field("Timeframe", pick("tf", [["", "All timeframes"], ...st.choices.scan.map((t) => [t, t])])), field("Show", pick("what", [["", "Everything"], ["signal", "BUY or SELL only"], ["setup", "Any setup"], ...Object.entries(SETUPS)]))), body));
+  fill(place, top("Scanner", el("span", { className: "grow" }), link("Signal record", "#/signals")), box(null, el("div", { className: "fields" }, field("Timeframe", pick("tf", [["", "All timeframes"], ...st.choices.scan.map((t) => [t, t])])), field("Show", pick("what", [["", "Everything"], ["signal", "BUY or SELL only"], ["setup", "Any setup"], ...Object.entries(SETUPS)]))), body));
   let data = null;
   async function draw(fresh) {
     if (fresh || !data) data = await load("/api/overview");
@@ -67,20 +67,31 @@ export async function scanner(place) {
 }
 
 export async function signals(place) {
-  const d = await load("/api/signals"), done = d.signals.filter((s) => s.r != null), sum = done.reduce((a, s) => a + s.r, 0);
-  fill(place, top("Signal log", el("span", { className: "grow" }), link("Scanner", "#/scanner")),
-    box("Every live signal, losses included", el("div", { className: "tiles" }, tile("Signals", fmt(d.signals.length)), tile("Finished trades", fmt(done.length)), tile("Total result", done.length ? rText(sum) : NA, "after costs"), tile("Won", done.length ? `${done.filter((s) => s.r > 0).length} of ${done.length}` : NA)), muted(d.untouched ? "Checked: no signal has been changed since it was written." : ""), !d.untouched && note("WARNING: the signal records do not match their fingerprints. The database file was changed from outside the app."), done.length < 30 && done.length > 0 && muted("Too few results to judge.")),
-    box(null, d.signals.length ? table(["Signal", "Side", "Setup", "Score", "Entry", "Stop", "Target 1", "What happened", "Result"], d.signals.map((s) => [link(`${short(s.symbol)} ${s.tf}, ${when(s.time)}`, to(s), ""), call(s.decision), SETUPS[s.setup], s.score.toFixed(0), price(s.plan.entry), price(s.plan.stop), price(s.plan.t1), s.events.map((e) => e.event).join(", ") || "Waiting for entry", s.r == null ? (s.done ? "No trade" : "Running") : mark(s.r, (v) => `${v.toFixed(2)}R`)])) : el("p", {}, "No live signals yet. Keep the app running: a signal is written only at the moment a candle closes, and never added afterwards.")),
+  await syncRecord().catch(() => {});
+  const d = await load("/api/signals"), done = d.signals.filter((s) => s.r != null), sum = done.reduce((a, s) => a + s.r, 0), won = done.filter((s) => s.r > 0), lost = done.filter((s) => s.r <= 0), day = (t) => (t ? new Date(t * 1000).toISOString().slice(0, 16).replace("T", " ") : "");
+  const csv = () => download("signals.csv", [["signal time (UTC)", "coin", "timeframe", "side", "setup", "score", "entry", "stop", "target 1", "target 2", "what happened", "result in R", "price source"], ...d.signals.map((s) => [day(s.time), s.symbol, s.tf, s.decision, SETUPS[s.setup], s.score.toFixed(0), s.plan.entry, s.plan.stop, s.plan.t1, s.plan.t2, s.events.map((e) => e.event).join(" / "), s.r == null ? "" : s.r.toFixed(3), s.source])]);
+  fill(place, top("Signal record", el("span", { className: "grow" }), d.signals.length > 0 && button("Download", csv), link("Scanner", "#/scanner")),
+    box("Every live signal, losses included", el("div", { className: "tiles" }, tile("Signals", fmt(d.signals.length)), tile("Finished trades", fmt(done.length)), tile("Average result", done.length ? rText(sum / done.length) : NA, "after costs"), tile("Won", done.length ? `${won.length} of ${done.length}` : NA), tile("Profit factor", lost.length && sum !== 0 ? (won.reduce((a, s) => a + s.r, 0) / -lost.reduce((a, s) => a + s.r, 0)).toFixed(2) : NA)),
+      muted("This record survives restarts: each phone or computer you use keeps a copy and puts back what the server has forgotten. "), muted(d.untouched ? "Checked: no signal here has been changed." : ""), !d.untouched && note("WARNING: the signal records do not match their fingerprints. The database file was changed from outside the app."), done.length < 30 && done.length > 0 && note(`${done.length} results are too few to judge. Wait for at least 30, better 100.`)),
+    box(null, d.signals.length ? table(["Signal", "Side", "Setup", "Score", "Entry", "Stop", "Target 1", "What happened", "Result"], d.signals.map((s) => [link(`${short(s.symbol)} ${s.tf}, ${when(s.time)}`, to(s), ""), call(s.decision), SETUPS[s.setup], s.score.toFixed(0), price(s.plan.entry), price(s.plan.stop), price(s.plan.t1), s.events.map((e) => e.event).join(", ") || "Waiting for entry", s.r == null ? (s.done ? "No trade" : "Running") : mark(s.r, (v) => `${v.toFixed(2)}R`)])) : [el("p", {}, "No live signals yet. The strict rules give few of them, and a signal is written only while the app is awake, at the moment a candle closes. It is never added afterwards."), el("div", { className: "actions" }, link("Test an idea on past prices instead", "#/tester", "button main"))]),
     d.gaps.length > 0 && box("Times the app was off", muted("Signals in these periods are missing on purpose. They are never filled in later."), el("ul", {}, d.gaps.map((g) => el("li", {}, `${when(g.begin)} to ${when(g.finish)}`)))));
 }
 
+/* The two sides of the Backtest screen. */
+export const testTabs = (mine) => el("div", { className: "pills tests" }, el("a", { href: "#/backtest", "aria-current": mine ? null : "true" }, "The app's rules"), el("a", { href: "#/tester", "aria-current": mine ? "true" : null }, "My strategy"));
+/* Save rows as a file that Excel and Google Sheets open. */
+export function download(name, rows) {
+  const text = rows.map((r) => r.map((x) => { const t = x == null ? "" : String(x); return /^[=+@]/.test(t) || /[",\n]/.test(t) ? `"${t.replace(/^(?=[=+@])/, "'").replaceAll('"', '""')}"` : t; }).join(",")).join("\r\n");
+  const a = el("a", { href: URL.createObjectURL(new Blob(["\ufeff" + text], { type: "text/csv" })), download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+
 export async function backtest(place, [market, symbol, tf]) {
-  const st = await status(), list = st.choices.watch.filter(([m]) => st.markets[m].ready);
+  const st = await status(), list = st.choices.watch;
   if (!symbol) [market, symbol] = list[0] || ["crypto", "BTCUSDT"];
   tf = tf || "4h";
   const go = (m, x, t) => (location.hash = `#/backtest/${m}/${encodeURIComponent(x)}/${t}`), body = el("div", {}, busy("Loading…")), q = `market=${market}&symbol=${encodeURIComponent(symbol)}&tf=${tf}`;
   const run = button("Run the test", async () => { await send("/api/backtest", { market, symbol, tf }); await draw(); }, { className: "main" });
-  fill(place, top("Backtest"), box(null, el("div", { className: "fields" }, field("Symbol", select((list.some(([m, x]) => m === market && x === symbol) ? list : [[market, symbol], ...list]).map(([m, x]) => [`${m}|${x}`, `${short(x)} · ${MARKETS[m]}`]), `${market}|${symbol}`, (v) => { const i = v.indexOf("|"); go(v.slice(0, i), v.slice(i + 1), tf); })), field("Timeframe", select(st.timeframes.map((t) => [t, t]), tf, (t) => go(market, symbol, t))), run)), body);
+  fill(place, top("Backtest"), testTabs(false), box(null, el("div", { className: "fields" }, field("Symbol", select((list.some(([m, x]) => m === market && x === symbol) ? list : [[market, symbol], ...list]).map(([m, x]) => [`${m}|${x}`, short(x)]), `${market}|${symbol}`, (v) => { const i = v.indexOf("|"); go(v.slice(0, i), v.slice(i + 1), tf); })), field("Timeframe", select(st.timeframes.map((t) => [t, t]), tf, (t) => go(market, symbol, t))), run)), body);
   let shown = 0, charted = null;
   async function draw() {
     const d = await load(`/api/backtest?${q}`), r = d.result; run.disabled = d.job.state === "running";
@@ -161,10 +172,10 @@ export async function settings(place) {
       part("bell", "Alerts", null, el("div", { className: "flicks" }, flick("Alerts on this device", "While the app is open", globalThis.Notification?.permission === "granted", async (on) => { if (!on) throw new Error("Switch this off in the browser's site settings."); if (!("Notification" in globalThis)) throw new Error("This browser has no notifications."); if (await Notification.requestPermission() !== "granted") throw new Error("The browser blocked it. Allow notifications in its site settings."); toast("Alerts are on."); }),
         flick("Telegram", st.keys.TELEGRAM_BOT_TOKEN ? "Connected" : "Needs TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID on the server", c.telegram, (on) => { if (on && !st.keys.TELEGRAM_BOT_TOKEN) throw new Error("Add the two Telegram values on the server first. README.md shows how."); return save({ telegram: on }); })), st.keys.TELEGRAM_BOT_TOKEN && button("Send a test", async () => { await send("/api/telegram-test"); toast("Test sent."); }), el("h3", {}, "Price alerts"), alerts),
       part("cost", "Trading costs", "Fees plus slippage for each side, in percent. Used by signals and backtests. Check your exchange's fees.", el("div", { className: "add" }, cost, button("Save", () => save({ cost: { crypto: +cost.value } })))),
-      part("talk", "Explanations", "Fixed rules write them. Claude can word the same facts instead.", el("div", { className: "flicks" }, flick("Use Claude for the wording", "Paid by use. Stays off for Binance prices, because Binance's data terms do not allow it", c.ai, (on) => { if (on && !st.keys.ANTHROPIC_API_KEY) throw new Error("Add ANTHROPIC_API_KEY on the server first."); return save({ ai: on }); }))),
+      part("talk", "Explanations", "Fixed rules write them. Claude can word the same facts instead.", el("div", { className: "flicks" }, flick("Use Claude for the wording", `${st.claude === "works" ? "Your key works. " : st.claude ? `Your key: ${st.claude}. ` : ""}Paid by use. Stays off for Binance prices, because Binance's data terms do not allow it`, c.ai, (on) => { if (on && !st.keys.ANTHROPIC_API_KEY) throw new Error("Add ANTHROPIC_API_KEY on the server first."); return save({ ai: on }); }))),
       part("rules", "Rules", `Rules version ${st.rules}. Changing them until a backtest looks good usually makes the future worse, not better.`, el("div", { className: "groups" }, Object.entries(groups).map(([g, list]) => el("details", {}, el("summary", {}, title[g] || g), el("div", { className: "fields" }, list.map((p) => field(p.label, inputs[p.name], `${p.min} to ${p.max}. Default ${p.default}`)))))),
         el("div", { className: "actions" }, button("Save rules", () => save({ params: Object.fromEntries(Object.entries(inputs).map(([k, i]) => [k, +i.value])) }, "Rules saved. New signals use them. Old signals stay as they were."), { className: "main" }), button("Back to defaults", async () => { await save({ params: {} }, "Defaults restored."); dispatchEvent(new Event("restyle")); })))),
-    st.platform && muted("Free hosting forgets everything when it restarts. This device keeps your settings and drawings and puts them back when you open the app. Price alerts and the signal log are lost."));
+    st.platform && muted("Free hosting forgets everything when it restarts. This device keeps your settings and drawings and puts them back when you open the app. It does the same for the signal record. Only price alerts are lost."));
   sym.onkeydown = (e) => { if (e.key === "Enter") e.target.nextSibling.click(); };
   listCoins(); await listAlerts();
 }

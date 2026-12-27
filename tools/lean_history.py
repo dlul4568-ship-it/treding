@@ -38,7 +38,7 @@ def signs(e, i, c, was, ps):
     out += [("sweep", 1 if s["kind"] == "L" else -1) for s in e.sweeps[-3:] if s["at"] == i and s["major"]]
     for d in (1, -1):
         kinds = {t[0] for t in e.touched[d]}
-        out += [({"order block": "block", "open gap": "gap"}.get(k, "zones"), d) for k in kinds - was["touched"][d]]
+        out += [({"order block": "block", "fair value gap": "gap", "support": "zones", "resistance": "zones"}[k], d) for k in kinds - was["touched"][d]]
         was["touched"][d] = kinds
     a, b = e.rsi[i - 1], e.rsi[i]
     out += [("rsi", 1)] * (a < 30 <= b) + [("rsi", -1)] * (a > 70 >= b)
