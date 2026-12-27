@@ -1,6 +1,7 @@
 """Settings files, keys and the default choices. Keys come from the environment or .env and never leave this process."""
 import json
 import os
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -28,6 +29,7 @@ CHOICES = {
 
 VERSION = "1.5"
 SAVED_KEYS = ROOT / "data" / "keys.env"         # written by the Connect form
+STARTED = time.time()
 
 
 def _files():
@@ -44,8 +46,14 @@ def _read(path) -> dict:
 
 
 def key(name: str) -> str:
-    if os.environ.get(name):
-        return os.environ[name].strip()
+    """Keys typed into the app since it started come first, then the environment, then the files."""
+    try:
+        typed = _read(SAVED_KEYS).get(name) if SAVED_KEYS.stat().st_mtime >= STARTED else ""
+    except OSError:
+        typed = ""
+    outside = os.environ.get(name, "").strip()
+    if typed or outside.lower() not in ("", "later", "none", "-"):      # platforms insist on some value, so people type a placeholder
+        return typed or outside
     for path in _files():
         try:
             value = _read(path).get(name)

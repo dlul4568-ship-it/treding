@@ -26,7 +26,7 @@ Your browser opens http://127.0.0.1:8000. Crypto charts work straight away. To s
 
 **Keep it running** if you want signals and alerts. It cannot watch the market while it is stopped or while the computer sleeps, and it never adds missed signals later.
 
-**Want it on your phone and anywhere else?** Follow [docs/4-hosting.md](docs/4-hosting.md) to put it on a small server with HTTPS and a login.
+**Want it on your phone and anywhere else?** Follow [docs/4-hosting.md](docs/4-hosting.md) to put it online, free on Render or on your own server, behind an ID and password.
 
 ## Add your accounts (all optional)
 

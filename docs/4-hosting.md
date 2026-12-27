@@ -1,8 +1,32 @@
 # Put it online
 
-This puts the app on your own small server, so you can open it from your phone or any computer. It gets a web address, HTTPS and a login. The market watcher then runs day and night, so signals and Telegram alerts no longer depend on your computer.
+This gives the app a web address, so you can open it from your phone or any computer. Online it always asks for an ID and password. Choose one way:
 
-You need about 20 minutes and a server you rent. **Choose one in India:** CoinSwitch's API licence is [for use in India](https://api-trading.coinswitch.co/resources/terms), and prices arrive faster.
+| | A. Render, free | B. Your own small server |
+|---|---|---|
+| Cost | [₹0](https://render.com/docs/free) | From about [₹430 a month](https://www.techplained.com/cheapest-vps-india) |
+| Opening it | [About a minute after 15 idle minutes](https://render.com/docs/free) | Straight away |
+| Signals and Telegram alerts all day | No, it sleeps | Yes |
+| Watchlist, paper trades, signal history | [Lost at every restart](https://render.com/docs/free) | Kept |
+| Your own domain | Yes | Yes |
+
+CoinSwitch's API licence is [for use in India](https://api-trading.coinswitch.co/resources/terms). Render has no Indian location that I know of, so a server in India fits those terms better.
+
+# A. Render, from GitHub
+
+1. Sign in at [render.com](https://render.com) with your GitHub account and allow it to see this repository.
+2. Choose **New**, then **Blueprint**, and pick the repository. Render reads `render.yaml` and asks for four values:
+   - `APP_USER` and `APP_PASSWORD`: the ID and password for opening the app. The password needs 12 characters or more.
+   - `COINSWITCH_API_KEY` and `COINSWITCH_SECRET_KEY`: from CoinSwitch PRO, Profile, API Trading. If you want to add them later, type `later` for now and connect in the app.
+3. Press **Apply**. After a few minutes the service page shows your link, such as `https://trading-analyst.onrender.com`.
+
+These values live only in Render's private settings, under **Environment**. Change them there. Never write them in a file on GitHub.
+
+**Your own domain:** in Render open the service, then Settings, Custom Domains, and add a name such as `trade.yourdomain.com`. Render shows a DNS record. Add exactly that record where your domain is managed. In Hostinger that is Domains, your domain, DNS / Nameservers. Then add `APP_DOMAIN` with the same name in Render's Environment. Both links work after that.
+
+# B. Your own server
+
+You need about 20 minutes and a server you rent, **in India** if you can.
 
 ## 1. Rent a server
 
@@ -39,8 +63,8 @@ apt-get update && apt-get install -y unzip && unzip -o trading-analyst.zip && cd
 
 It asks two things:
 
-1. **The web address.** Press Enter for a free one made from your server's IP. If you own a domain name, first point an A record at the server, then type the name.
-2. **A password for the app.** Use 12 characters or more. Several words work well. Do not reuse your CoinSwitch password.
+1. **The web address.** Press Enter for a free one made from your server's IP. If you own a domain name, first add an A record for it (in Hostinger: Domains, your domain, DNS / Nameservers) that points to your server's IP. Use a name such as `trade.yourdomain.com`, so your main site stays as it is. Then type that name.
+2. **An ID and password for the app.** It skips this if they were set beforehand. Use 12 characters or more. Several words work well. Do not reuse your CoinSwitch password.
 
 At the end it prints your address, such as `https://203-0-113-10.sslip.io`. Open it on any device and sign in.
 
@@ -68,7 +92,7 @@ Open your address on the phone and sign in. In Chrome choose **Add to Home scree
 
 ## Keep it safe
 
-- **What protects it:** HTTPS, a login that locks for 15 minutes after five wrong passwords, a firewall, automatic Ubuntu security updates, and a separate user that cannot change the app's code. The app cannot place orders and never shows your keys.
+- **What protects it:** HTTPS, an ID and password that lock for 15 minutes after five wrong tries, a firewall, automatic Ubuntu security updates, and a separate user that cannot change the app's code. The app cannot place orders and never shows your keys.
 - **What you must protect:** your server's root password. Whoever has it can read the key file, and the CoinSwitch key may be able to trade. Use a long, unique one, and switch on two-step login at your hosting company.
 - **If you ever suspect a break-in,** generate a new key pair in CoinSwitch PRO first. That cancels the old one.
 - **The free address** depends on sslip.io, an outside service that turns the name into your IP. A domain name of your own is better in the long run.
@@ -79,8 +103,8 @@ Open your address on the phone and sign in. In Chrome choose **Add to Home scree
 | To | Do this on the server |
 |---|---|
 | Update | Copy the new zip as in step 2 and run the step 3 command again. Keys, records and password stay |
-| Change the password | In the app: Settings, Sign-in |
-| Reset a forgotten password | `cd /opt/trading-analyst/services/api && runuser -u analyst -- .venv/bin/python -m app.login` |
+| Change the ID or password | In the app: Settings, Sign-in |
+| Reset a forgotten ID or password | `cd /opt/trading-analyst/services/api && runuser -u analyst -- .venv/bin/python -m app.login` |
 | See why something fails | `journalctl -u trading-analyst -n 50` for the app, `journalctl -u caddy -n 50` for HTTPS |
 | Back up | Copy `/opt/trading-analyst/data/app.db` |
 | Change the web address | Edit it in `/etc/trading-analyst.env`, then run `bash server/install.sh` again |

@@ -458,6 +458,17 @@ def test_connecting_in_the_app(web):
     assert got.json()["label"] == "LIVE" and len(got.json()["futures"]["positions"]) == 1 and SECRET not in got.text
 
 
+def test_keys_typed_into_the_app_beat_older_platform_settings(web, monkeypatch):
+    monkeypatch.setenv("COINSWITCH_API_KEY", "later")
+    assert config.key("COINSWITCH_API_KEY") == ""                               # a placeholder is not a key
+    monkeypatch.setenv("COINSWITCH_API_KEY", "old")
+    assert config.key("COINSWITCH_API_KEY") == "old"
+    config.save_keys({"COINSWITCH_API_KEY": "new"})
+    assert config.key("COINSWITCH_API_KEY") == "new"
+    monkeypatch.setattr(config, "STARTED", config.SAVED_KEYS.stat().st_mtime + 10)      # after a restart the settings count again
+    assert config.key("COINSWITCH_API_KEY") == "old"
+
+
 def test_refused_keys_are_not_kept(web):
     main.app.state.portfolio.transport = httpx.MockTransport(Fake({cs.PORTFOLIO: (401, {"message": "Expired. Please generate new Keys"})}))
     r = web.post("/api/coinswitch-keys", json={"api_key": API, "secret_key": SECRET}, headers={"X-App": "1"})
