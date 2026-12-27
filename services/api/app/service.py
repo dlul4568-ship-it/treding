@@ -192,7 +192,7 @@ class Service:
         """One line in the server's log whenever the state of the data changes. It holds nothing private."""
         good, bad = [r for r in self.latest.values() if not r.get("error")], [r for r in self.latest.values() if r.get("error")]
         crypto = [r for r in good if r["market"] == "crypto"]
-        text = f"Charts ready: {len(good)}, {', '.join(sorted({r['label'] + ' from ' + r['source'] for r in good})) or 'none'}. Funding data: {'yes' if any(r['funding'] for r in crypto) else 'no'}. Problems: {', '.join(sorted({r['market'] + ' ' + r['code'] for r in bad})) or 'none'}."
+        text = f"Charts ready: {len(good)}, {', '.join(sorted({r['label'] + ' from ' + r['source'] for r in good})) or 'none'}. Funding data: {'yes' if any(r['funding'] for r in crypto) else 'no'}. Problems: {', '.join(sorted({r['market'] + ' ' + r['tf'] + ' ' + r['code'] + ' ' + r['error'][-12:] for r in bad})) or 'none'}."
         if text != self.said:
             self.said = text
             print(text, flush=True)

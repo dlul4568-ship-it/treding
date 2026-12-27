@@ -76,6 +76,7 @@ class Web:
         if r.status_code == 429:
             raise SourceError("too_many", f"{who} asked us to slow down. Wait a minute.")
         if r.status_code >= 400:
+            print(f"{who} answered HTTP {r.status_code} to {r.request.url.path}: {r.text[:140]!r}", flush=True)
             raise SourceError("source_error", f"{who} returned an error (HTTP {r.status_code}).")
         try:
             return r.json()

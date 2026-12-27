@@ -24,7 +24,7 @@ class Feed:
             try:
                 await asyncio.wait_for(self.crypto["binance"].prices(["BTCUSDT"]), 12)
             except (SourceError, TimeoutError) as e:
-                trouble = f"No answer yet ({getattr(e, 'code', 'timeout')})."
+                trouble = f"No answer yet ({getattr(e, 'message', 'timeout')})."
                 if getattr(e, "code", "") == "blocked":
                     self.crypto_source, self.note = "binance-spot", "Binance futures refuses the place where this app runs, so these are Binance spot prices."
         print(f"Crypto prices from {self.crypto[self.crypto_source].name}. {self.note or trouble}", flush=True)
