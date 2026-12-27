@@ -107,7 +107,7 @@ class Service:
         levels_out = [{"lo": v["price"], "hi": v["price"], "price": v["price"], "kind": k, "from": at(v["i"]), "source": v["source"]} for k in "HL" for v in e.levels[k]]
         band = params["liq.band_atr"] * e.atr[-1]
         view = {
-            "market": market, "symbol": symbol, "tf": tf, "source": a.name, "candles": [c[:6] for c in closed], "rules": self.rules_id(), "cost": cost, "has_volume": a.has_volume(symbol),
+            "market": market, "symbol": symbol, "tf": tf, "source": a.name, "candles": [c[:7] for c in closed], "now": self.feed.web.now(), "rules": self.rules_id(), "cost": cost, "has_volume": a.has_volume(symbol),
             "lines": {"ema_fast": e.fast, "ema_slow": e.slow, "vwap": vwap, "bb_low": [b[0] for b in bands], "bb_high": [b[1] for b in bands], "rsi": e.rsi, "macd": e.macd, "macd_signal": e.macd_sig, "macd_hist": e.hist, "atr": e.atr},
             "zones": near([z for z in zones if z["strength"] >= 20], price, 4), "blocks": near(blocks, price, 3), "gaps": near(gaps, price, 3), "liquidity": near(levels_out, price, 4), "band": band,
             "equals": [{"price": q["price"], "from": at(q["i"]), "to": at(q["i2"]), "kind": q["kind"], "state": q["state"]} for q in e.equals[-8:]],

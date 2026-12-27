@@ -387,3 +387,25 @@ def test_chart_answers_and_labels_demo(web):
     assert a["label"] == "DEMO" and a["signals"] == [] and a["similar"] is None and len(a["candles"]) > 900
     assert web.get("/api/chart?market=moon&symbol=X&tf=1h").status_code == 400
     assert web.get("/api/chart?market=india&symbol=NIFTY 50&tf=1h").json()["code"] == "no_key"       # never demo data in its place
+
+
+# ---- closing times and devices that remember ----
+
+def test_every_candle_says_when_it_closes(web):
+    a = web.get("/api/chart?market=india&symbol=NIFTY 50&tf=1h&demo=true").json()
+    t = web.get("/api/tail?market=india&symbol=NIFTY 50&tf=1h&demo=true").json()
+    assert all(len(c) == 7 and 0 < c[6] - c[0] <= 3600 for c in a["candles"] + t["closed"])
+    assert abs(a["now"] - time.time()) < 5 and abs(t["now"] - time.time()) < 5
+    if t["forming"]:
+        assert t["forming"][0] <= t["now"] < t["forming"][6] + 5
+
+
+def test_a_device_can_tell_that_the_server_forgot(web):
+    app = {"X-App": "1"}
+    assert web.get("/api/status").json()["forgot"] is True
+    web.post("/api/settings", json={"leverage": 7}, headers=app)
+    assert web.get("/api/status").json()["forgot"] is False
+    q = "/api/drawings?market=crypto&symbol=BTCUSDT"
+    assert web.get(q).json() is None                                     # never saved: the device may put its copy back
+    web.post("/api/drawings", json={"market": "crypto", "symbol": "BTCUSDT", "items": []}, headers=app)
+    assert web.get(q).json() == []                                       # deleted on purpose: nothing comes back

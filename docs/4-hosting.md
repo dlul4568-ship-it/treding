@@ -7,7 +7,8 @@ This gives the app a web address, so you can open it from your phone or any comp
 | Cost | [₹0](https://render.com/docs/free) | From about [₹430 a month](https://www.techplained.com/cheapest-vps-india) |
 | Opening it | [About a minute after 15 idle minutes](https://render.com/docs/free) | Straight away |
 | Signals and Telegram alerts all day | No, it sleeps | Yes |
-| Watchlist, drawings, alerts, signal history | [Lost at every restart](https://render.com/docs/free) | Kept |
+| Watchlist, drawings, rule changes | Forgotten at every restart, then put back by the device you changed them on | Kept |
+| Price alerts, signal history | [Lost at every restart](https://render.com/docs/free) | Kept |
 | Your own domain | Yes | Yes |
 
 # A. Render, from GitHub

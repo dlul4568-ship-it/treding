@@ -135,7 +135,7 @@ def check(market: str, symbol: str, tf: str = "1h"):
 async def status(request: Request):
     s, now = service(request), time.time()
     c = s.choices()
-    return {"version": VERSION, "hosted": login.ONLINE, "platform": login.PLATFORM, "user": login.user() if login.ONLINE else "", "choices": {k: v for k, v in c.items() if not k.startswith("_")}, "timeframes": [t for t in TIMEFRAMES if t != "1W"], "rules": s.rules_id(), "problem": s.problem, "india": list(INDIA),
+    return {"version": VERSION, "hosted": login.ONLINE, "platform": login.PLATFORM, "user": login.user() if login.ONLINE else "", "choices": {k: v for k, v in c.items() if not k.startswith("_")}, "timeframes": [t for t in TIMEFRAMES if t != "1W"], "rules": s.rules_id(), "forgot": not s.store.rows("SELECT 1 FROM settings WHERE name NOT LIKE '!_%' ESCAPE '!' LIMIT 1"), "problem": s.problem, "india": list(INDIA),
             "markets": {m: {**{k: v for k, v in hours.state(m, now).items() if k != "session"}, "ready": s.ready(m), "source": s.feed.adapter(m).name, "needs": KEYS.get(m, ()), "calendar_ok": hours.known_year(m, now)} for m in hours.NAMES},
             "keys": {n: bool(key(n)) for n in ("UPSTOX_TOKEN", "ALPACA_KEY", "TELEGRAM_BOT_TOKEN", "ANTHROPIC_API_KEY")},
             "params": [{"name": k, "value": s.params()[k], "default": DEFAULTS[k], "min": LIMITS[k][0], "max": LIMITS[k][1], "label": LIMITS[k][2]} for k in DEFAULTS],
@@ -178,7 +178,7 @@ async def tail(request: Request, market: str, symbol: str, tf: str, demo: bool =
     s = service(request)
     closed, forming, asked = await s.feed.series(market, symbol, tf, demo)
     label, why = s.feed.label(market, tf, closed[-1][6], asked, demo)
-    return {"closed": [c[:6] for c in closed[-2:]], "forming": forming[:6] if forming else None, "last_close": closed[-1][6], "label": label, "label_why": why, "asked": asked, "wait": s.feed.wait(market, demo)}
+    return {"closed": [c[:7] for c in closed[-2:]], "forming": forming[:7] if forming else None, "now": s.feed.web.now(), "last_close": closed[-1][6], "label": label, "label_why": why, "asked": asked, "wait": s.feed.wait(market, demo)}
 
 
 @app.get("/api/insight")
@@ -260,7 +260,7 @@ async def notices(request: Request, after: int = -1):
 async def drawings(request: Request, market: str, symbol: str):
     check(market, symbol)
     got = service(request).store.rows("SELECT body FROM drawings WHERE name=?", f"{market}|{symbol}")
-    return json.loads(got[0]["body"]) if got else []
+    return json.loads(got[0]["body"]) if got else None          # None: never saved here, so the device may put its own copy back
 
 
 @app.post("/api/drawings")

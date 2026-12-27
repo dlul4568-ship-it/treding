@@ -105,8 +105,16 @@ export const keep = {
   get(name, other) { try { return JSON.parse(localStorage.getItem(name)) ?? other; } catch { return other; } },
   set(name, value) { try { localStorage.setItem(name, JSON.stringify(value)); } catch { /* private window */ } },
 };
-let kept = null;
-export async function status(fresh = false) { if (!kept || fresh || Date.now() - kept.at > 60000) kept = { at: Date.now(), data: await load("/api/status") }; return kept.data; }
+export const DEFAULT_TF = "15m";
+let kept = null, restoring = null;
+/* Free hosting forgets its settings at every restart. This device keeps a copy of what you set here and puts it back. */
+async function putBack(data) {
+  const mine = keep.get("settings", null);
+  if (!data.forgot || !mine) return data;
+  try { await (restoring ||= send("/api/settings", mine)); return await load("/api/status"); } catch { return data; } finally { restoring = null; }
+}
+export async function status(fresh = false) { if (!kept || fresh || Date.now() - kept.at > 60000) kept = { at: Date.now(), data: await putBack(await load("/api/status")) }; return kept.data; }
+export async function change(settings) { await send("/api/settings", settings); keep.set("settings", { ...keep.get("settings", {}), ...settings }); return status(true); }
 export const color = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
 const open = new Set();

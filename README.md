@@ -60,11 +60,13 @@ Paste each key after its `=` sign, save, and refresh the page. No restart is nee
 | Screen | What it does |
 |---|---|
 | **Home** | Your first watched market, running signals and every other watched market |
-| **Chart** | Live price every second, with automatic zones. The list beside LIVE switches between bars, candles and hollow candles. **Layers** switches each drawing or indicator on and off, **Draw** has five tools, **Alert** sets a price alert. The panel shows the signal, a plain-English explanation and the risk calculator |
+| **Chart** | Live price every second, a countdown to the close of the current candle, and automatic zones. It opens on 15m with candles. The list beside LIVE switches to bars or hollow candles. **Layers** switches each drawing or indicator on and off, **Draw** has five tools, **Alert** sets a price alert. The panel shows the signal, a plain-English explanation and the risk calculator |
 | **Scanner** | All watched symbols and timeframes, with filters. The signal log is here too |
 | **Backtest** | Tests the rules on years of history and says plainly whether they had an edge |
 | **Learn** | What gap, part filled, sweep, BOS, CHoCH, order block and every other word means, with drawings |
 | **Settings** | Connections, watchlist, costs, alerts, colours and every rule |
+
+**Each phone or computer remembers its own chart:** coin, timeframe, candle style, layers, zoom, side tab, theme and the numbers in the Risk tab. Other settings and drawings are shared between your devices, and each device keeps a copy that it puts back if the server has forgotten them.
 
 **Try this first:** open Chart, choose BTCUSDT and 1h, read the Signal tab, then Explain. Look up any word you do not know in **Learn**.
 

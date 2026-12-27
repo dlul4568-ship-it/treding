@@ -1,6 +1,6 @@
 /* Home, scanner, backtest, signal log and settings. */
 import * as LWC from "/static/vendor/lightweight-charts.mjs";
-import { el, fill, load, send, keep, status, color, price, fmt, rText, when, trend, call, badge, tile, note, muted, box, button, link, field, select, table, toast, busy, problem, mark, move, money, spark, chips, pull, result, row, cell, SETUPS, MARKETS, NA } from "/static/core.js";
+import { DEFAULT_TF, change, el, fill, load, send, keep, status, color, price, fmt, rText, when, trend, call, badge, tile, note, muted, box, button, link, field, select, table, toast, busy, problem, mark, move, money, spark, chips, pull, result, row, cell, SETUPS, MARKETS, NA } from "/static/core.js";
 
 const short = (x) => x.split("|").pop();
 const to = (r) => `#/chart/${r.market}/${encodeURIComponent(r.symbol)}/${r.tf}`;
@@ -12,7 +12,7 @@ export async function home(place) {
   const body = el("div", {}, busy("Reading the markets…")), lead = el("div", {}, face("", busy("Reading the markets…"))), act = el("div", {});
   const hour = new Date().getHours(), hello = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
   fill(place, top(hello, el("span", { className: "muted" }, new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" }))), el("div", { className: "split" }, lead, act), body);
-  let live = {}, before = {};
+  let live = {}, before = {}; const mine = keep.get("tf", DEFAULT_TF);
   const now = (r) => live[r.market]?.[r.symbol] ?? r.price, change = (r) => (r.was ? 100 * (now(r) / r.was - 1) : null);
   /* Only the numbers change, so the cards do not flicker. */
   async function tick() {
@@ -28,11 +28,11 @@ export async function home(place) {
   const figure = (r, cls) => el("div", { className: cls, "data-price": `${r.market}|${r.symbol}` }, price(now(r))), moved = (r) => el("span", { "data-move": `${r.market}|${r.symbol}`, "data-was": r.was ?? "" }, move(change(r)));
   async function draw() {
     const [st, o] = await Promise.all([status(), load("/api/overview")]), out = [], need = st.params.find((p) => p.name === "gate.min_score").value;
-    const best = (m, sym) => { const rows = o.rows.filter((r) => r.market === m && r.symbol === sym); return rows.find((x) => x.tf === "1h" && !x.error) || rows.find((x) => !x.error); };
+    const best = (m, sym) => { const rows = o.rows.filter((r) => r.market === m && r.symbol === sym); return rows.find((x) => x.tf === mine && !x.error) || rows.find((x) => !x.error); };
     const first = st.choices.watch.map(([m, x]) => best(m, x)).find(Boolean);
     if (first) {
       const way = first.was ? (now(first) >= first.was ? "up" : "down") : "";
-      fill(lead, face(`lead ${way}`, el("div", { className: "bar", style: "margin:0" }, el("h2", { style: "margin:0" }, short(first.symbol)), badge(first.label), el("span", { className: "grow" }), link("Open chart", to(first), "button main")), figure(first, "hero"), el("p", { style: "margin:0 0 12px;font-size:18px" }, moved(first), " in 24 hours"), chips(first.trends),
+      fill(lead, face(`lead ${way}`, el("div", { className: "bar", style: "margin:0" }, el("h2", { style: "margin:0" }, short(first.symbol)), badge(first.label), el("span", { className: "grow" }), link("Open chart", to({ ...first, tf: mine }), "button main")), figure(first, "hero"), el("p", { style: "margin:0 0 12px;font-size:18px" }, moved(first), " in 24 hours"), chips(first.trends),
         el("div", { className: "bar", style: "margin:16px 0 0" }, el("span", {}, `On ${first.tf}: `, call(first.decision)), link("What does this mean?", "#/learn/no-trade", "")), pull(first.scores.buy, first.scores.sell, need), spark(first.spark, way)));
     }
     fill(act, box("Signals running now", o.active.length ? el("ul", { className: "rows" }, o.active.map((s) => row(`act-${s.id}`, [cell(`${short(s.symbol)} ${s.tf}`, SETUPS[s.setup]), cell(price(s.plan.entry), "entry", true), cell(call(s.decision), s.events.at(-1)?.event || "waiting for entry", true)],
@@ -42,7 +42,7 @@ export async function home(place) {
     for (const m of Object.keys(MARKETS)) {
       const info = st.markets[m], list = st.choices.watch.filter(([x, y]) => x === m && !(first && first.market === m && first.symbol === y)); if (!list.length) continue;      // the first one is shown large above
       const cards = list.map(([, sym]) => { const r = best(m, sym), bad = o.rows.find((x) => x.market === m && x.symbol === sym && x.error);
-        return el("a", { className: "card", href: `#/chart/${m}/${encodeURIComponent(sym)}/${r?.tf || "1h"}` }, el("div", { className: "top" }, el("b", {}, short(sym)), r ? badge(r.label) : ""), r ? [figure(r, "big"), moved(r), chips(r.trends), spark(r.spark, r.was ? (now(r) >= r.was ? "up" : "down") : "")] : bad ? el("p", { className: "muted" }, bad.error) : busy("Reading…")); });
+        return el("a", { className: "card", href: `#/chart/${m}/${encodeURIComponent(sym)}/${mine}` }, el("div", { className: "top" }, el("b", {}, short(sym)), r ? badge(r.label) : ""), r ? [figure(r, "big"), moved(r), chips(r.trends), spark(r.spark, r.was ? (now(r) >= r.was ? "up" : "down") : "")] : bad ? el("p", { className: "muted" }, bad.error) : busy("Reading…")); });
       out.push(el("div", { className: "bar", style: "margin:20px 0 10px" }, el("h2", { style: "margin:0" }, MARKETS[m]), el("span", { className: "muted" }, `${info.text}. ${info.source}`)), info.ready ? el("div", { className: "cards" }, cards) : box(null, el("p", {}, m === "india" ? "Add your free Upstox token to see Indian markets." : "Add your free Alpaca keys to see US markets."), el("div", { className: "actions" }, link("Set it up", "#/settings"), link("Try with made-up prices", `#/chart/${m}/${encodeURIComponent(list[0][1])}/1h/demo`))));
     }
     if (st.problem) out.push(note(`The background check had a problem: ${st.problem}`));
@@ -111,7 +111,7 @@ export async function backtest(place, [market, symbol, tf]) {
 }
 
 export async function settings(place) {
-  const st = await status(true), c = st.choices, save = async (x, text = "Saved.") => { await send("/api/settings", x); await status(true); toast(text); };
+  const st = await status(true), c = st.choices, save = async (x, text = "Saved.") => { await change(x); if (x.account || x.params || x.leverage) for (const m of Object.keys(MARKETS)) keep.set(`risk:${m}`, null); toast(text); };
   const has = (k) => (st.keys[k] ? el("b", {}, "✓ Connected") : el("span", { className: "muted" }, "Not set")), num = (v) => el("input", { type: "number", step: "any", value: v }), tick = (text, on, act) => { const i = el("input", { type: "checkbox", checked: on, onchange: () => Promise.resolve(act(i.checked)).catch((e) => { i.checked = !i.checked; toast(e.message, true); }) }); return el("label", { className: "tick" }, i, text); };
   const alerts = el("div", {}), look = (k, v) => { keep.set(k, v); document.documentElement.dataset[k === "look" ? "theme" : "colours"] = v; };
   async function listAlerts() { const a = (await load("/api/alerts")).filter((x) => x.active); fill(alerts, a.length ? el("ul", {}, a.map((x) => el("li", {}, `${short(x.symbol)} ${x.side} ${price(x.price)} `, button("Remove", async () => { await send(`/api/alerts/${x.id}/remove`); await listAlerts(); })))) : muted("No price alerts. Set one from the Alert button on a chart.")); }
@@ -133,7 +133,7 @@ export async function settings(place) {
       const user = el("input", { value: st.user, autocomplete: "username", autocapitalize: "none", spellcheck: false }), old = el("input", { type: "password", autocomplete: "current-password" }), fresh = el("input", { type: "password", autocomplete: "new-password" });
       return [el("div", { className: "fields" }, field("ID", user), field("New password", fresh, "12 characters or more. Leave empty to keep it"), field("Current password", old), button("Save sign-in", async () => { await send("/api/password", { user: user.value, old: old.value, new: fresh.value }); old.value = fresh.value = ""; toast("Saved. Other devices were signed out."); })), out];
     })()),
-    st.platform && note("Free hosting forgets what is saved here when it restarts: your watchlist, drawings, alerts, rule changes and the signal log."),
+    st.platform && note("Free hosting forgets everything when it restarts. This device keeps your settings and drawings and puts them back when you open the app. Price alerts and the signal log are lost."),
     box("AI wording", muted("Off: the explanation is written by fixed rules. On: Claude words the same facts, and any text with a number that is not in the facts is thrown away. The facts are sent to Anthropic, which keeps them for 30 days. It stays off for Binance prices, because Binance's data terms do not allow that."), tick("Use Claude to word explanations", c.ai, (v) => { if (v && !st.keys.ANTHROPIC_API_KEY) throw new Error("Add ANTHROPIC_API_KEY to the .env file first."); return save({ ai: v }); })),
     box("Rules", muted(`App version ${st.version}. Rules version ${st.rules}. Every value can be changed. Changing them until a backtest looks good usually makes the future worse, not better.`), Object.entries(groups).map(([g, list]) => el("details", {}, el("summary", {}, title[g] || g), el("div", { className: "fields" }, list.map((p) => field(p.label, inputs[p.name], `${p.min} to ${p.max}. Default ${p.default}`))))), el("div", { className: "actions" }, button("Save rules", () => save({ params: Object.fromEntries(Object.entries(inputs).map(([k, i]) => [k, +i.value])) }, "Rules saved. New signals use them. Old signals stay as they were."), { className: "main" }), button("Back to defaults", async () => { await save({ params: {} }, "Defaults restored."); dispatchEvent(new Event("restyle")); }))),
     Object.values(st.markets).some((m) => !m.calendar_ok) ? note("The holiday table does not cover this year yet. Update config/markets.json.") : "");
