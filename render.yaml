@@ -6,6 +6,8 @@ services:
     runtime: python
     plan: free
     region: singapore
+    domains:                       # your own domain. Render adds www by itself and sends it here
+      - cry-pto.agency
     buildCommand: pip install -r services/api/requirements.txt
     startCommand: cd services/api && python -m app
     envVars:
