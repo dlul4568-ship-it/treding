@@ -8,6 +8,7 @@ import httpx
 
 from . import backtest, hours, risk
 from .config import DEFAULTS, HIGHER, RULES, TIMEFRAMES, key
+from . import patterns
 from .engine import C, H, L, SETUP_NAMES, T, X, Engine, Trade, trend_at, trend_line
 from .feed import Feed
 from .sources import SourceError
@@ -114,8 +115,11 @@ class Service:
             "sweeps": [{"time": at(s["at"]), "from": at(s["i"]), "price": s["price"], "kind": s["kind"]} for s in e.sweeps if s["major"]][-8:],
             "events": [{"time": at(v["at"]), "from": at(v["i"]), "kind": v["kind"], "side": v["side"], "price": v["price"]} for v in e.events[-12:]],
             "trends": [(tf, e.trend[-1])] + [(h, None if t == "none" else t) for h, t in zip(HIGHER[tf], levels) if h], "rsi": e.rsi[-1], "atr": e.atr[-1], "atr_pct": e.atr_pct[-1],
-            "funding": funding[-1][1] if funding else None, "oi": None,
+            "funding": funding[-1][1] if funding else None, "oi": None, "pattern": None,
         }
+        shape = patterns.find(closed, e.atr, params)
+        if shape:
+            view["pattern"] = {**shape, "from": at(shape["from"]), "lines": [{"from": at(x), "to": at(y), "a": v, "b": w} for x, y, v, w in shape["lines"]]}
         if oi and oi["before"]:
             change = 100 * (oi["now"] / oi["before"] - 1)
             old = next((c[C] for c in reversed(closed) if c[X] <= closed[-1][X] - oi["hours"] * 3600), closed[0][C])

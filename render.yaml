@@ -17,8 +17,8 @@ services:
         value: Asia/Kolkata
       - key: APP_DOMAIN          # your own domain; the onrender.com link works too
         value: cry-pto.agency,www.cry-pto.agency
-      - key: CRYPTO_SOURCE       # works from every location; free hosting forgets a change made in Settings
-        value: binance-spot
+      - key: CRYPTO_SOURCE       # Binance futures. Where Binance refuses the server, the app uses its spot prices and says so
+        value: binance
       - key: APP_USER
         sync: false
       - key: APP_PASSWORD

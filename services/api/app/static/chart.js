@@ -2,10 +2,10 @@
 import * as LWC from "/static/vendor/lightweight-charts.mjs";
 import { DEFAULT_TF, change, $, fill, el, load, send, keep, status, color, price, fmt, pct, rText, when, trend, call, badge, tile, note, muted, box, button, link, field, select, toast, busy, problem, mark, money, chips, pull, SETUPS, MARKETS, NA } from "/static/core.js";
 
-const LAYERS = [["zones", "Support and resistance", "Areas where price turned more than once."], ["blocks", "Order blocks", "The last opposite candle before a strong break."], ["gaps", "Fair value gaps", "Gaps left by a fast move."],
+const LAYERS = [["pattern", "Chart pattern", "The shape price is making, such as a triangle or a double top."], ["zones", "Support and resistance", "Areas where price turned more than once."], ["blocks", "Order blocks", "The last opposite candle before a strong break."], ["gaps", "Fair value gaps", "Gaps left by a fast move."],
   ["liquidity", "Liquidity levels", "Past highs and lows where stops probably sit."], ["sweeps", "Liquidity sweeps", "Price poked past a level and closed back."], ["events", "Structure breaks", "BOS: the trend goes on. CHoCH: a possible turn."],
   ["plans", "Signals", "Entry, stop and targets of a running signal."], ["volume", "Volume"], ["ema", "EMA 20 and 50"], ["vwap", "VWAP"], ["bb", "Bollinger Bands"], ["rsi", "RSI"], ["macd", "MACD"], ["atr", "ATR"]];
-const START = { zones: 1, blocks: 1, gaps: 0, liquidity: 0, sweeps: 1, events: 1, plans: 1, volume: 1, ema: 1, vwap: 0, bb: 0, rsi: 1, macd: 0, atr: 0 };
+const START = { pattern: 1, zones: 1, blocks: 1, gaps: 0, liquidity: 0, sweeps: 1, events: 1, plans: 1, volume: 1, ema: 1, vwap: 0, bb: 0, rsi: 1, macd: 0, atr: 0 };
 const TOOLS = [["trend", "Trend line", 2], ["level", "Horizontal line", 1], ["box", "Rectangle", 2], ["fib", "Fibonacci", 2], ["text", "Text note", 1]];
 const fade = (hex, a) => hex + Math.round(a * 255).toString(16).padStart(2, "0");
 
@@ -61,6 +61,9 @@ class Overlay {
       for (const v of a.liquidity) { const y = this.y(v.price), x = Math.max(0, this.x(v.from) ?? 0); seg(x, y, width, y, fade(soft, 0.9), [3, 4]); if (y != null) this.tags.push([v.source === "swing" ? `Liquidity ${v.kind === "H" ? "above" : "below"}` : `${v.source[0].toUpperCase()}${v.source.slice(1)} ${v.kind === "H" ? "high" : "low"}`, y]); }
       for (const q of a.equals.filter((x) => x.state === "active")) { const y = this.y(q.price), x = this.x(q.from); seg(x, y, this.x(q.to), y, ink, [], 1.5); if (y != null && x != null) this.say(g, `Equal ${q.kind === "H" ? "highs" : "lows"}`, x, y + (q.kind === "H" ? -11 : 11), ink); }
     }
+    if (on.pattern && a.pattern) {
+      for (const [i, l] of a.pattern.lines.entries()) { const x1 = this.x(l.from), x2 = this.x(l.to), y1 = this.y(l.a), y2 = this.y(l.b); seg(x1, y1, x2, y2, ink, [], 2); if (!i && x1 != null && y1 != null) this.say(g, a.pattern.name, Math.max(6, x1), y1 + (l.a >= a.price ? -12 : 12), ink); }
+    }
     if (on.events) for (const e of [...a.events].reverse()) { const y = this.y(e.price), x1 = this.x(e.from), x2 = this.x(e.time), c = e.side === 1 ? up : down; seg(x1, y, x2, y, c); if (y != null && x1 != null) this.say(g, `${e.kind} ${e.side === 1 ? "▲" : "▼"}`, x1, y + (e.side === 1 ? -10 : 10), c); }
     if (on.sweeps) for (const s of [...a.sweeps].reverse()) { const y = this.y(s.price), x = this.x(s.time); seg(this.x(s.from), y, x, y, fade(soft, 0.8), [2, 2]); if (y != null && x != null) this.say(g, `Sweep of ${s.kind === "H" ? "highs" : "lows"}`, x + 4, y + (s.kind === "H" ? -11 : 11), ink); }
     for (const [text, y] of this.tags) { g.font = FONT; this.say(g, text, width - g.measureText(text).width - 14, y, ink); }
@@ -90,7 +93,7 @@ export async function show(place, [market, symbol, tf, extra]) {
   const s = { on: { ...START, ...keep.get("layers", {}) }, draw: [], half: null, tool: null, a: null, data: [], note: "" };
   const q = `market=${market}&symbol=${encodeURIComponent(symbol)}&tf=${tf}${demo ? "&demo=true" : ""}`, to = (m, x, t) => (location.hash = `#/chart/${m}/${encodeURIComponent(x)}/${t}${demo ? "/demo" : ""}`);
   const zone = { india: "Asia/Kolkata", us: "America/New_York" }[market];
-  const plot = el("div", { className: "canvas" }), legend = el("div", { className: "legend" }), now = el("strong", { className: "now" }), moved = el("span", { className: "muted" }), state = el("span", {}, badge("Loading")), closing = el("div", { className: "closing", role: "timer" }), body = el("div", {}), pops = {};
+  const plot = el("div", { className: "canvas" }), legend = el("div", { className: "legend" }), now = el("strong", { className: "now" }), moved = el("span", { className: "muted" }), state = el("span", {}, badge("Loading")), closing = el("div", { className: "closing", role: "timer" }), shape = el("div", { className: "closing" }), body = el("div", {}), pops = {};
   const options = known.some(([m, x]) => m === market && x === symbol) ? known : [[market, symbol], ...known];
   const pop = (name, build) => { const b = el("button", { type: "button", "aria-expanded": "false" }, name); b.onclick = () => { const was = pops.now; pops.node?.remove(); pops.now = null; for (const x of tools.querySelectorAll("[aria-expanded]")) x.setAttribute("aria-expanded", "false"); if (was !== name) { pops.now = name; pops.node = el("div", { className: "pop" }, build()); tools.append(pops.node); b.setAttribute("aria-expanded", "true"); } }; return b; };
   const shut = () => { pops.node?.remove(); pops.now = null; };
@@ -99,7 +102,7 @@ export async function show(place, [market, symbol, tf, extra]) {
     el("div", { className: "seg", role: "group", "aria-label": "Timeframe" }, st.timeframes.map((t) => el("button", { type: "button", "aria-pressed": String(t === tf), onclick: () => { keep.set("tf", t); to(market, symbol, t); } }, t))), el("span", { className: "grow" }), state, looks, pop("Layers", layers), pop("Draw", drawer), pop("Alert", alerter));
   let tab = ["Signal", "Explain", "Risk"].find((t) => t === keep.get("tab", "")) || "Signal";
   const tabs = el("div", { className: "tabs", role: "tablist" }, ["Signal", "Explain", "Risk"].map((t) => el("button", { type: "button", role: "tab", "aria-selected": String(t === tab), onclick: () => { tab = t; keep.set("tab", t); for (const b of tabs.children) b.setAttribute("aria-selected", String(b.textContent === t)); panel(); } }, t)));
-  fill(place, el("div", { className: "work" }, el("div", { className: "stage" }, demo && el("p", { className: "demo-banner", style: "margin:0;border-radius:0" }, "DEMO. These prices are made up. ", link("Leave the demo", `#/chart/${market}/${encodeURIComponent(symbol)}/${tf}`, "")), tools, el("div", { className: "plot" }, plot, el("div", { className: "over" }, el("div", { className: "ticker" }, now, moved), closing, legend))), el("aside", { className: "side", "aria-label": "Analysis" }, tabs, body)));
+  fill(place, el("div", { className: "work" }, el("div", { className: "stage" }, demo && el("p", { className: "demo-banner", style: "margin:0;border-radius:0" }, "DEMO. These prices are made up. ", link("Leave the demo", `#/chart/${market}/${encodeURIComponent(symbol)}/${tf}`, "")), tools, el("div", { className: "plot" }, plot, el("div", { className: "over" }, el("div", { className: "ticker" }, now, moved), closing, shape, legend))), el("aside", { className: "side", "aria-label": "Analysis" }, tabs, body)));
   body.append(busy("Reading prices and working out the zones…"));
 
   let chart = null, pointing = false, candles = null, volume = null, over = null, timer = null, zooming = null, gone = false, series = {};
@@ -116,7 +119,7 @@ export async function show(place, [market, symbol, tf, extra]) {
     candles = style === "bars" ? chart.addSeries(LWC.BarSeries, { upColor: up, downColor: down, openVisible: true, thinBars: false, priceFormat })
       : chart.addSeries(LWC.CandlestickSeries, { upColor: style === "hollow" ? "transparent" : up, downColor: down, borderUpColor: up, borderDownColor: down, wickUpColor: up, wickDownColor: down, priceFormat });
     candles.setData(s.data.map(bar)); volume = null; series = {};
-    candles.priceScale().applyOptions({ scaleMargins: { top: Math.min(0.36, 120 / Math.max(plot.clientHeight, 1)), bottom: 0.06 } });      // room for the price and OHLC text
+    candles.priceScale().applyOptions({ scaleMargins: { top: Math.min(0.38, 142 / Math.max(plot.clientHeight, 1)), bottom: 0.06 } });      // room for the price and OHLC text
     if (s.on.volume && a.has_volume) { volume = chart.addSeries(LWC.HistogramSeries, { priceScaleId: "vol", priceFormat: { type: "volume" }, lastValueVisible: false, priceLineVisible: false }); volume.priceScale().applyOptions({ scaleMargins: { top: 0.84, bottom: 0 } }); volume.setData(s.data.map(vol)); }
     const L = a.lines, pts = (v) => a.candles.map((c, i) => (v[i] == null ? { time: c[0] } : { time: c[0], value: v[i] }));
     const line = (v, c, pane = 0, more = {}) => { const x = chart.addSeries(LWC.LineSeries, { color: c, lineWidth: 1.5, lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false, ...more }, pane); x.setData(pts(v)); return x; };
@@ -201,13 +204,24 @@ export async function show(place, [market, symbol, tf, extra]) {
         el("div", { className: "levels" }, ["Setup", SETUPS[d.setup], "Entry zone", `${price(Math.min(p.entry, p.entry_far))} to ${price(Math.max(p.entry, p.entry_far))}`, "Stop loss", price(p.stop), "Target 1", `${price(p.t1)} (${p.rr.toFixed(1)}R)`, "Target 2", `${price(p.t2)} (${p.rr2.toFixed(1)}R)`, "Reward to risk", `${p.rr.toFixed(2)} to 1, or ${p.rr_net.toFixed(2)} after costs`].map((x) => el("span", {}, x))),
         el("h3", {}, "This idea is wrong if"), el("p", {}, `A candle closes ${d.side === 1 ? "below" : "above"} ${price(p.stop)}, or structure turns ${d.side === 1 ? "down" : "up"}, before entry. The entry stays valid for 3 candles.`),
         el("div", { className: "actions" }, button("Work out size", () => { tab = "Risk"; for (const b of tabs.children) b.setAttribute("aria-selected", String(b.textContent === tab)); panel(); }, { className: "main" }))])];
+    out.push(pattern());
     out.push(box(`Why it scores ${d.score.toFixed(0)} of 100 to ${w}`, good.length > 0 && [el("h3", {}, `Reasons for a ${w}`), facts(good)], bad.length > 0 && [el("h3", {}, "Reasons against"), facts(bad)],
       el("details", {}, el("summary", {}, "All parts of the score"), el("ul", { className: "parts" }, d.parts.map(([n, v, m, x]) => el("li", {}, el("span", {}, n), el("span", {}, m ? `${v.toFixed(1)} of ${m.toFixed(0)}` : v.toFixed(0)), el("span", { className: "meter" }, el("i", { style: `width:${m ? (100 * v) / m : 0}%` })), el("small", {}, x)))))));
     if (d.setup) out.push(box("Similar setups in the past", !sim ? muted("Not available for made-up data.") : !sim.tested ? [muted("No backtest has been run for this chart yet."), link("Run the backtest", `#/backtest/${market}/${encodeURIComponent(symbol)}/${tf}`)] : !sim.trades ? muted(`No past trade of this type in the locked test data (score ${sim.band}).`) :
       [el("p", {}, `${sim.trades} trades with a score of ${sim.band}. ${sim.enough ? `Won ${sim.win_rate.toFixed(0)}% (likely range ${sim.win_low.toFixed(0)} to ${sim.win_high.toFixed(0)}%), average ${rText(sim.average_r)}, profit factor ${sim.profit_factor?.toFixed(2) ?? NA}.` : "Too few to judge."}`), muted("Locked test data only, costs included.")]));
     if (live.length) out.push(box("Signals still running", live.map((x) => el("p", {}, call(x.decision), ` from ${when(x.time)}. Entry ${price(x.plan.entry)}, stop ${price(x.plan.stop)}. `, x.events.length ? x.events.map((e) => e.event).join(", ") : "Waiting for entry"))));
-    out.push(box("Market", chips(a.trends), market === "crypto" && el("p", {}, a.funding == null ? "Funding: not available from this source." : `Funding ${(a.funding * 100).toFixed(4)}% per period. ${a.funding > 0 ? "Longs pay shorts." : "Shorts pay longs."}`), market === "crypto" && el("p", {}, a.oi ? `Open interest is ${a.oi.text}.` : "Open interest: not available from this source."), market === "crypto" && muted("Liquidations: not available from this source."), !a.has_volume && muted("This index has no volume of its own, so volume is left out of the score."), muted(a.hours, ". ", a.label_why, ".")));
+    out.push(box("Market", chips(a.trends), market === "crypto" && st.crypto_note && note(st.crypto_note), market === "crypto" && el("p", {}, a.funding == null ? "Funding: not available from this source." : `Funding ${(a.funding * 100).toFixed(4)}% per period. ${a.funding > 0 ? "Longs pay shorts." : "Shorts pay longs."}`), market === "crypto" && el("p", {}, a.oi ? `Open interest is ${a.oi.text}.` : "Open interest: not available from this source."), market === "crypto" && muted("Liquidations: not available from this source."), !a.has_volume && muted("This index has no volume of its own, so volume is left out of the score."), muted(a.hours, ". ", a.label_why, ".")));
     return out;
+  }
+  /* What the shape is, and what would confirm or end it. */
+  function pattern() {
+    const p = s.a.pattern, learn = (id) => link("What does this mean?", `#/learn/${id}`, "");
+    if (!p) return box("Chart pattern", el("p", {}, "No clear pattern right now. Price is not making one of the shapes this app knows."), learn("channel"));
+    const way = p.side === 1 ? "Traders usually expect a move up from it." : p.side === -1 ? "Traders usually expect a move down from it." : "It can break either way.";
+    return box("Chart pattern", el("p", { className: "shape" }, el("b", {}, p.name), " ", el("span", { className: "chip" }, p.state)), el("p", {}, way, " ",
+      p.confirm != null ? (p.state === "confirmed" ? `A candle closed past ${price(p.confirm)}, which confirms it.` : `A candle closing ${p.side === 1 ? "above" : "below"} ${price(p.confirm)} would confirm it. Closing ${p.side === 1 ? "below" : "above"} ${price(p.cancel)} would end it.`)
+        : p.state === "forming" ? `Its upper line is at ${price(p.above)} and its lower line at ${price(p.below)}.` : `A candle closed ${p.state === "broke up" ? `above the upper line at ${price(p.above)}` : `below the lower line at ${price(p.below)}`}.`),
+      muted("The name can change with the next candle. It is not part of the score, and this app has not tested whether these patterns make money. ", learn(p.lesson)));
   }
   const verdict = (d, ...rest) => el("section", { className: `call ${d.decision === "BUY" ? "up" : d.decision === "SELL" ? "down" : ""}` }, ...rest);
   function explain() {
@@ -242,7 +256,7 @@ out, muted("This is a calculator. The app cannot place orders."))];
   async function read() {
     const a = await load(`/api/chart?${q}`); if (gone) return;
     s.a = a; s.data = a.forming ? [...a.candles, a.forming.slice(0, 7)] : a.candles; s.open = !!a.forming; s.skew = a.now - Date.now() / 1000; s.time = a.decision.time;
-    fill(state, badge(a.label, a.label_why)); ticker(a.price, a.label, a.asked); build(); closes(); if (tab !== "Risk" || !body.querySelector("input")) panel();
+    fill(state, badge(a.label, a.label_why)); ticker(a.price, a.label, a.asked); build(); closes(); fill(shape, "Pattern: ", el("b", {}, a.pattern?.name || "none clear"), a.pattern ? `, ${a.pattern.state}` : ""); if (tab !== "Risk" || !body.querySelector("input")) panel();
   }
   let ticking = false, wait = 1;
   async function tick() {

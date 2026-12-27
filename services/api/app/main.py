@@ -23,6 +23,8 @@ WATCH = True                    # the background scan; tests switch it off
 async def lifespan(app: FastAPI):
     app.state.service = Service()
     app.state.door = login.Door(app.state.service.store)
+    if WATCH:
+        await app.state.service.feed.settle()
     task = asyncio.create_task(app.state.service.watch()) if WATCH else None
     yield
     if task:
@@ -135,7 +137,7 @@ def check(market: str, symbol: str, tf: str = "1h"):
 async def status(request: Request):
     s, now = service(request), time.time()
     c = s.choices()
-    return {"version": VERSION, "hosted": login.ONLINE, "platform": login.PLATFORM, "user": login.user() if login.ONLINE else "", "choices": {k: v for k, v in c.items() if not k.startswith("_")}, "timeframes": [t for t in TIMEFRAMES if t != "1W"], "rules": s.rules_id(), "forgot": not s.store.rows("SELECT 1 FROM settings WHERE name NOT LIKE '!_%' ESCAPE '!' LIMIT 1"), "problem": s.problem, "india": list(INDIA),
+    return {"version": VERSION, "hosted": login.ONLINE, "platform": login.PLATFORM, "user": login.user() if login.ONLINE else "", "choices": {k: v for k, v in c.items() if not k.startswith("_")}, "timeframes": [t for t in TIMEFRAMES if t != "1W"], "rules": s.rules_id(), "forgot": not s.store.rows("SELECT 1 FROM settings WHERE name NOT LIKE '!_%' ESCAPE '!' LIMIT 1"), "problem": s.problem, "crypto_note": s.feed.note, "india": list(INDIA),
             "markets": {m: {**{k: v for k, v in hours.state(m, now).items() if k != "session"}, "ready": s.ready(m), "source": s.feed.adapter(m).name, "needs": KEYS.get(m, ()), "calendar_ok": hours.known_year(m, now)} for m in hours.NAMES},
             "keys": {n: bool(key(n)) for n in ("UPSTOX_TOKEN", "ALPACA_KEY", "TELEGRAM_BOT_TOKEN", "ANTHROPIC_API_KEY")},
             "params": [{"name": k, "value": s.params()[k], "default": DEFAULTS[k], "min": LIMITS[k][0], "max": LIMITS[k][1], "label": LIMITS[k][2]} for k in DEFAULTS],
@@ -309,6 +311,7 @@ async def settings(request: Request, body: dict):
         s.store.choose(name, value)
     if "crypto_source" in new and new["crypto_source"] != s.feed.crypto_source:
         s.feed.crypto_source = new["crypto_source"]
+        await s.feed.settle()
         s.latest = {k: v for k, v in s.latest.items() if k[0] != "crypto"}
     if {"params", "cost", "watch", "scan"} & set(new):
         s.latest = {}

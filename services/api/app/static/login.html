@@ -14,13 +14,19 @@
 </head>
 <body>
 <main class="door">
+  <div class="scene" id="scene" aria-hidden="true"></div>
+  <div class="pitch">
+    <h2>Read the chart before you&nbsp;act.</h2>
+    <ul><li>Live crypto charts with automatic zones</li><li>Every signal with its reasons and its risk</li><li>Simple lessons for every word</li></ul>
+  </div>
   <form id="form">
-    <div id="logo"></div>
-    <h1>Trading Analyst</h1>
+    <div class="brand"><span id="logo"></span><h1>Trading Analyst</h1></div>
+    <p class="muted">Sign in to open your charts.</p>
     <label class="field"><span>ID</span><input id="user" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required autofocus></label>
-    <label class="field"><span>Password</span><input id="password" type="password" autocomplete="current-password" required></label>
+    <label class="field"><span>Password</span><span class="secret"><input id="password" type="password" autocomplete="current-password" required><button id="peek" type="button" aria-pressed="false">Show</button></span></label>
     <button class="main" type="submit">Sign in</button>
     <p id="problem" class="note" role="alert" hidden></p>
+    <p class="muted small">Private site. It shows analysis only and cannot place orders.</p>
   </form>
 </main>
 <div id="toasts"></div>

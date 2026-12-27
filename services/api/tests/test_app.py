@@ -10,11 +10,12 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from app import backtest, hours, insight, main, risk, sources
-from app.config import DEFAULTS as P, ROOT, RULES
+from app import backtest, hours, insight, main, patterns, risk, sources
+from app.config import DEFAULTS, DEFAULTS as P, ROOT
 from app.engine import Engine, Trade, trend_at, trend_line
 from app.feed import Feed
 from app.service import Service
+from app.sources import SourceError
 from app.store import Store
 
 spec = importlib.util.spec_from_file_location("check_spec", ROOT / "tools/check_spec.py")
@@ -409,3 +410,71 @@ def test_a_device_can_tell_that_the_server_forgot(web):
     assert web.get(q).json() is None                                     # never saved: the device may put its copy back
     web.post("/api/drawings", json={"market": "crypto", "symbol": "BTCUSDT", "items": []}, headers=app)
     assert web.get(q).json() == []                                       # deleted on purpose: nothing comes back
+
+
+# ---- chart patterns ----
+
+SHAPES = {  # turning points, 8 candles apart. The last leg stays short, so the newest point is only just confirmed
+    "double-top": [100, 160, 130, 160, 140], "double-bottom": [160, 100, 130, 100, 120], "head-shoulders": [90, 140, 115, 165, 115, 140, 125], "inverse-shoulders": [170, 120, 145, 95, 145, 120, 135],
+    "ascending": [100, 160, 115, 160, 130, 150], "descending": [160, 100, 145, 100, 130, 110], "symmetrical": [90, 170, 105, 155, 120, 140], "rising-wedge": [90, 140, 115, 152, 135, 148], "falling-wedge": [170, 120, 145, 108, 125, 112],
+    "rising-channel": [90, 140, 110, 160, 130, 150], "falling-channel": [170, 120, 150, 100, 130, 110], "range": [100, 150, 100, 150, 100, 130], "broadening": [130, 145, 115, 160, 100, 130],
+    "bull-flag": [60, 160, 146, 157, 142, 153], "bear-flag": [190, 90, 104, 93, 108, 97]}
+
+
+def drawn(points, start=None):
+    """Candles that walk from point to point, after a calm start that sets the ATR."""
+    level, cs = points[0], []
+    path = [level + (0.5 if n % 2 else -0.5) for n in range(40)]
+    for a, b in zip(points, points[1:]):
+        path += [a + (b - a) * k / 8 for k in range(1, 9)]
+    for n, (o, c) in enumerate(zip(path, path[1:])):
+        cs.append((n * 60.0, o, max(o, c) + 0.2, min(o, c) - 0.2, c, 1.0, n * 60.0 + 60))
+    return cs
+
+
+@pytest.mark.parametrize("key", SHAPES)
+def test_every_shape_gets_its_own_name(key):
+    cs = drawn(SHAPES[key])
+    got = patterns.find(cs, [4.0] * len(cs), DEFAULTS)
+    assert got and got["key"] == key and got["name"] == patterns.NAMES[key][0]
+
+
+def test_lines_that_move_apart_are_not_a_channel():
+    cs = drawn([90, 140, 110, 185, 125, 150])
+    assert patterns.find(cs, [4.0] * len(cs), DEFAULTS)["key"] == "broadening"
+
+
+def test_a_pattern_is_confirmed_broken_and_ended_by_closes_only():
+    find = lambda points: patterns.find(cs := drawn(points), [4.0] * len(cs), DEFAULTS)
+    assert find([100, 160, 130, 160, 140])["state"] == "forming" and find([100, 160, 130, 160, 125])["state"] == "confirmed"
+    ended = find([100, 160, 130, 160, 95])                               # fell further than the pattern is high
+    assert not ended or ended["key"] != "double-top"
+    assert find([100, 150, 100, 150, 100, 156])["state"] == "broke up"
+    assert patterns.find(drawn([100, 101]), [4.0] * 60, DEFAULTS) is None
+
+
+def test_peaks_and_dips_never_move():
+    import random
+    rnd, v, cs = random.Random(5), 100.0, []
+    for n in range(900):
+        o, v = v, v + rnd.gauss(0, 1)
+        cs.append((n * 60.0, o, max(o, v) + rnd.random(), min(o, v) - rnd.random(), v, 1.0, n * 60.0 + 60))
+    full = patterns.pivots(cs, [2.0] * 900, 2.5)
+    assert len(full) > 20 and all(a["kind"] != b["kind"] and a["i"] < b["i"] for a, b in zip(full, full[1:]))
+    for n in range(50, 900, 37):
+        assert patterns.pivots(cs[:n], [2.0] * n, 2.5) == [p for p in full if p["at"] < n]
+
+
+def test_binance_futures_first_and_spot_only_where_it_is_refused():
+    async def go(code):
+        f = Feed(web=None)
+        async def prices(symbols):
+            if code:
+                raise SourceError(code, "no")
+            return {}
+        f.crypto["binance"].prices = prices
+        await f.settle()
+        return f.crypto_source, bool(f.note)
+    assert asyncio.run(go("")) == ("binance", False)
+    assert asyncio.run(go("blocked")) == ("binance-spot", True)
+    assert asyncio.run(go("unreachable")) == ("binance", False)           # a short network problem changes nothing

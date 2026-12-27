@@ -60,7 +60,7 @@ Paste each key after its `=` sign, save, and refresh the page. No restart is nee
 | Screen | What it does |
 |---|---|
 | **Home** | Your first watched market, running signals and every other watched market |
-| **Chart** | Live price every second, a countdown to the close of the current candle, and automatic zones. It opens on 15m with candles. The list beside LIVE switches to bars or hollow candles. **Layers** switches each drawing or indicator on and off, **Draw** has five tools, **Alert** sets a price alert. The panel shows the signal, a plain-English explanation and the risk calculator |
+| **Chart** | Live price every second, a countdown to the close of the current candle, automatic zones, and the name of the chart pattern price is making, such as a double top or a triangle. It opens on 15m with candles. The list beside LIVE switches to bars or hollow candles. **Layers** switches each drawing or indicator on and off, **Draw** has five tools, **Alert** sets a price alert. The panel shows the signal, a plain-English explanation and the risk calculator |
 | **Scanner** | All watched symbols and timeframes, with filters. The signal log is here too |
 | **Backtest** | Tests the rules on years of history and says plainly whether they had an edge |
 | **Learn** | What gap, part filled, sweep, BOS, CHoCH, order block and every other word means, with drawings |
@@ -72,7 +72,7 @@ Paste each key after its `=` sign, save, and refresh the page. No restart is nee
 
 **Install it as an app:** in Chrome or Edge, use the install icon in the address bar. `start.py` must still be running.
 
-**If crypto prices do not load:** Binance futures may be blocked where you are. The page then offers Binance's public spot prices instead.
+**Crypto prices come from Binance futures.** Where Binance refuses your country or server, the app uses Binance's public spot prices instead and says so.
 
 ### What the result means
 

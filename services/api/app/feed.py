@@ -14,8 +14,19 @@ class Feed:
         self.web = web or Web()
         self.crypto = {"binance": Binance(self.web), "binance-spot": Binance(self.web, spot=True), "okx": Okx(self.web)}
         self.others = {"india": Upstox(self.web), "us": Alpaca(self.web), "demo": Demo()}
-        self.crypto_source = crypto_source
+        self.crypto_source, self.note = crypto_source, ""
         self.cache, self.locks, self.extra = {}, {}, {}
+
+    async def settle(self):
+        """Binance futures refuses some countries and servers. Its public spot prices are used there, and the app says so."""
+        self.note = ""
+        if self.crypto_source == "binance":
+            try:
+                await asyncio.wait_for(self.crypto["binance"].prices(["BTCUSDT"]), 12)
+            except (SourceError, TimeoutError) as e:
+                if getattr(e, "code", "") == "blocked":
+                    self.crypto_source, self.note = "binance-spot", "Binance futures refuses the place where this app runs, so these are Binance spot prices."
+        print(f"Crypto prices from {self.crypto[self.crypto_source].name}. {self.note}", flush=True)
 
     def adapter(self, market, demo=False):
         if demo:

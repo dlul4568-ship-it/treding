@@ -551,6 +551,56 @@
     "max": 2,
     "label": "Liquidation must sit at least this share of the stop distance beyond the stop"
    }
+  },
+  "pattern": {
+   "swing_atr": {
+    "value": 2.5,
+    "min": 1,
+    "max": 8,
+    "label": "How far price must turn back for a peak or dip to count, in ATR"
+   },
+   "equal_atr": {
+    "value": 1.0,
+    "min": 0.2,
+    "max": 3,
+    "label": "How close two tops or two bottoms must be, in ATR"
+   },
+   "shoulder_atr": {
+    "value": 1.5,
+    "min": 0.3,
+    "max": 5,
+    "label": "How close the two shoulders must be, in ATR"
+   },
+   "min_height_atr": {
+    "value": 3.0,
+    "min": 1,
+    "max": 15,
+    "label": "Smallest height of a pattern, in ATR"
+   },
+   "flat_atr": {
+    "value": 1.0,
+    "min": 0.1,
+    "max": 5,
+    "label": "A line that moves less than this is flat, in ATR"
+   },
+   "break_atr": {
+    "value": 0.25,
+    "min": 0,
+    "max": 2,
+    "label": "How far past a line a close must be to break it, in ATR"
+   },
+   "pole_atr": {
+    "value": 6.0,
+    "min": 3,
+    "max": 30,
+    "label": "Smallest move before a flag, in ATR"
+   },
+   "max_age": {
+    "value": 200,
+    "min": 30,
+    "max": 1000,
+    "label": "Oldest start of a pattern, in candles"
+   }
   }
  },
  "higher_timeframes": {

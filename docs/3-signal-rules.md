@@ -235,3 +235,22 @@ I ran the pattern rules (not the signals) on real BTC candles from September to 
 ## 13. First backtest of the default rules
 
 Six runs on BTC, ETH and SOL (1h and 4h) up to 27 December 2026 showed **no edge after costs**. All six together gave only 110 trades, 17 of them in the locked test. The table is in `README.md`.
+
+## 14. Chart patterns, display only
+
+The chart names the shape price is making now. **It is never part of a score or a signal**, and nobody has tested here whether these shapes make money. Code: `services/api/app/patterns.py`.
+
+**Peaks and dips.** A peak counts at the first close that is `pattern.swing_atr` = 2.5 ATR below it, a dip at the first close that far above it. They take turns, and once counted they never move. The name itself describes the newest candles, so it can change with the next one.
+
+Tops are written out. Bottoms are the mirror image. The first match in this order is shown:
+
+| Pattern | Rule |
+|---|---|
+| **Flag** | A move of at least `pattern.pole_atr` = 6 ATR within 30 candles, then two peaks and two dips that go sideways or against it and give back at most half |
+| **Head and shoulders** | The last five turns are peak, dip, peak, dip, peak. The middle peak is at least `pattern.equal_atr` = 1 ATR above both others. The outer peaks, and the two dips, are within `pattern.shoulder_atr` = 1.5 ATR of each other. The head is at least `pattern.min_height_atr` = 3 ATR above the line through the dips |
+| **Double top** | Two peaks within `pattern.equal_atr` of each other, the dip between them at least `pattern.min_height_atr` lower, and a rise of at least that size before the first peak, starting below the dip |
+| **Triangle, wedge, channel, range, broadening** | Lines through the last two peaks and the last two dips. A line that moves less than `pattern.flat_atr` = 1 ATR is flat. Both lines sloping the same way are a wedge if the space shrinks to three quarters or less, broadening if it grows by a third or more, otherwise a channel. Closes must stay within 1 ATR of the lines |
+
+- **Confirmed** (tops, bottoms, head and shoulders): a close `pattern.break_atr` = 0.25 ATR past the middle point or neckline. **Broke up, broke down** (the others): a close that far past a line. Otherwise it is **forming**.
+- **No clear pattern:** none of these fit, the shape began more than `pattern.max_age` = 200 candles ago, or price has already moved the pattern's full height away.
+- On BTC, ETH and SOL (15m, 1h, 4h, about 1,500 candles each up to 27 December 2026) a name was shown about three quarters of the time.
